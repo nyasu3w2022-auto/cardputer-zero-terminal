@@ -14,10 +14,10 @@ namespace terminal {
 // KEY_CD = logical Sym, and MSC_SCAN = row*16+column. These are NOT physical
 // modifier states: the driver implements hold/oneshot/lock itself.
 // Conventional profile treats neither KEY_DVD nor KEY_CD as a modifier.
-// Text is ASCII US (Shift XOR Caps for letters). Sym punctuation already
-// transformed by the driver is interpreted as its evdev code, not shifted a
-// second time by a custom legend table. Unknown/Japanese Sym codes are ignored;
-// the saved DTS does not define their printable legends. No XKB/IME/compose.
+// Ordinary text is ASCII US (Shift XOR Caps for letters). Cardputer Sym
+// payloads use a v5-specific evdev-code/scan-to-printed-symbol table, not their
+// generic Linux names. Capture the decoded glyph on keydown for repeats after
+// Sym release. USB profiles retain normal US semantics. No XKB/IME/compose.
 class TerminalKeymap {
 public:
     explicit TerminalKeymap(InputCallback callback = {}, bool cardputer = true);
@@ -53,6 +53,7 @@ private:
         bool repeatable = false;
         LocalAction action = LocalAction::ToggleFollow;
         unsigned int terminal_code = KEY_RESERVED;
+        char symbol = 0;
         int scan = -1;
         RepeatSource repeat_source = RepeatSource::Undecided;
         std::uint64_t next_repeat = 0;

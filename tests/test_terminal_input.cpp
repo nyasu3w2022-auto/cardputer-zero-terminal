@@ -334,15 +334,12 @@ void sym_transformed_punctuation_and_locked_shift() {
         KEY_GRAVE, KEY_BACKSLASH, KEY_COMMA, KEY_DOT, KEY_SLASH,
         KEY_KPASTERISK, KEY_KPMINUS, KEY_KPPLUS, KEY_KP1, KEY_KP9
     };
-    const std::string expected = "[];'`\\,./*-+19";
+    const std::string expected = "!@#$%^&*(~[+;=";
     for (std::size_t i = 0; i < sizeof(punctuation) / sizeof(punctuation[0]); ++i)
         h.tap(punctuation[i], 10 + i * 2);
     CHECK(h.events.size() == expected.size());
     for (std::size_t i = 0; i < expected.size(); ++i) h.text(i, expected.substr(i, 1));
-    for (auto unknown : {KEY_NUMLOCK, KEY_SCROLLLOCK, KEY_MUHENKAN, KEY_ZENKAKUHANKAKU,
-                         KEY_RO, KEY_KATAKANA, KEY_HIRAGANA, KEY_HENKAN,
-                         KEY_KATAKANAHIRAGANA, KEY_RESERVED})
-        h.tap(unknown, 100);
+    h.tap(KEY_RESERVED, 100);
     CHECK(h.events.size() == expected.size());
     h.key(KEY_CD, 0, 200, 0x43);
     CHECK(!h.map.sym_active());
@@ -353,6 +350,114 @@ void sym_transformed_punctuation_and_locked_shift() {
     h.text(expected.size(), "A", VTERM_MOD_SHIFT);
     h.text(expected.size() + 1, "B", VTERM_MOD_SHIFT);
     h.key(KEY_LEFTSHIFT, 0, 240, 0x41);
+}
+
+// Independent fixture: published v5 DTS layer-1 codes and printed key legends.
+// Includes the Japanese/lock codes previously discarded by the application.
+struct SymCase { unsigned short base, code; int scan; char text; };
+const SymCase sym_cases[] = {
+    {KEY_1, KEY_LEFTBRACE, 0x44, '!'}, {KEY_2, KEY_RIGHTBRACE, 0x00, '@'},
+    {KEY_3, KEY_SEMICOLON, 0x01, '#'}, {KEY_4, KEY_APOSTROPHE, 0x02, '$'},
+    {KEY_5, KEY_GRAVE, 0x03, '%'}, {KEY_6, KEY_BACKSLASH, 0x04, '^'},
+    {KEY_7, KEY_COMMA, 0x05, '&'}, {KEY_8, KEY_DOT, 0x06, '*'},
+    {KEY_9, KEY_SLASH, 0x07, '('}, {KEY_0, KEY_MUHENKAN, 0x08, ')'},
+    {KEY_Q, KEY_KPASTERISK, 0x10, '~'}, {KEY_W, KEY_NUMLOCK, 0x11, '`'},
+    {KEY_E, KEY_SCROLLLOCK, 0x12, '_'}, {KEY_R, KEY_KP7, 0x13, '-'},
+    {KEY_T, KEY_KP8, 0x14, '+'}, {KEY_Y, KEY_KP9, 0x15, '='},
+    {KEY_U, KEY_KPMINUS, 0x16, '['}, {KEY_I, KEY_KP4, 0x17, ']'},
+    {KEY_O, KEY_KP5, 0x18, '{'}, {KEY_P, KEY_KP6, 0x19, '}'},
+    {KEY_A, KEY_KP1, 0x20, ';'}, {KEY_S, KEY_KP2, 0x21, ':'},
+    {KEY_D, KEY_KP3, 0x22, '\''}, {KEY_G, KEY_KP0, 0x24, '"'},
+    {KEY_H, KEY_KPDOT, 0x25, '<'}, {KEY_J, KEY_ZENKAKUHANKAKU, 0x26, '>'},
+    {KEY_K, KEY_102ND, 0x27, '\\'}, {KEY_L, KEY_RO, 0x28, '|'},
+    {KEY_V, KEY_KATAKANA, 0x35, ','}, {KEY_B, KEY_HIRAGANA, 0x36, '.'},
+    {KEY_N, KEY_HENKAN, 0x37, '/'}, {KEY_M, KEY_KATAKANAHIRAGANA, 0x38, '?'}
+};
+
+void sym_full_v5_layout() {
+    for (int mode = 0; mode < 4; ++mode) {
+        Harness h;
+        if (mode != 3) h.key(KEY_CD, 1, 0, 0x43);
+        std::size_t index = 0;
+        for (const auto& c : sym_cases) {
+            // Public driver, code-only, raw fallback, and oneshot-ended codes.
+            const auto code = mode == 2 ? c.base : c.code;
+            const auto scan = mode == 1 ? -1 : c.scan;
+            h.tap(code, 10 + index * 2, scan);
+            h.text(index++, std::string(1, c.text));
+        }
+        CHECK(h.events.size() == index);
+        CHECK(!h.map.caps_lock());
+    }
+}
+
+void sym_release_repeat_capture() {
+    for (const auto& c : sym_cases) {
+        Harness h;
+        h.key(KEY_CD, 1, 0, 0x43);
+        h.key(c.code, 1, 10, c.scan);
+        h.key(KEY_CD, 0, 20, 0x43);
+        h.key(c.code, 2, 500, c.scan);
+        h.key(c.base, 2, 560, c.scan); // changed release/repeat code variant
+        h.key(c.base, 0, 570, c.scan);
+        h.key(c.code, 2, 600, c.scan); // orphan must not emit
+        CHECK(h.events.size() == 3);
+        for (std::size_t i = 0; i < 3; ++i) h.text(i, std::string(1, c.text));
+        h.tap(c.base, 610, c.scan);
+        CHECK(h.events.size() == 4);
+        CHECK(h.events.back().text != std::string(1, c.text));
+    }
+}
+
+void sym_modifiers_and_usb_isolation() {
+    Harness h;
+    h.key(KEY_CD, 1);
+    h.key(KEY_LEFTSHIFT, 1);
+    h.tap(KEY_CAPSLOCK);
+    h.key(KEY_LEFTCTRL, 1);
+    h.key(KEY_LEFTALT, 1);
+    const auto expected_mods = static_cast<VTermModifier>(VTERM_MOD_CTRL | VTERM_MOD_ALT);
+    h.tap(KEY_RO, 10, 0x28);
+    h.tap(KEY_NUMLOCK, 20, 0x11);
+    h.text(0, "|", expected_mods);
+    h.text(1, "`", expected_mods);
+    CHECK(h.events.size() == 2);
+
+    Harness usb(false);
+    usb.key(KEY_CD, 1, 0, 0x43);
+    usb.tap(KEY_LEFTBRACE, 10, 0x44);
+    usb.tap(KEY_COMMA, 20, 0x05);
+    usb.tap(KEY_SLASH, 30, 0x07);
+    usb.tap(KEY_NUMLOCK, 40, 0x11);
+    usb.tap(KEY_RO, 50, 0x28);
+    usb.tap(KEY_KP7, 60, 0x13);
+    usb.text(0, "["); usb.text(1, ","); usb.text(2, "/");
+    usb.special(3, VTERM_KEY_KP_7);
+    CHECK(usb.events.size() == 4);
+}
+
+void sym_vterm_output_bytes() {
+    VTerm* term = vterm_new(25, 80);
+    CHECK(term != nullptr);
+    std::string bytes;
+    vterm_output_set_callback(term, [](const char* data, size_t size, void* user) {
+        static_cast<std::string*>(user)->append(data, size);
+    }, &bytes);
+    TerminalKeymap map([&](const TerminalInputEvent& e) {
+        CHECK(e.kind == Kind::Text && e.text.size() == 1);
+        vterm_keyboard_unichar(term, static_cast<unsigned char>(e.text[0]), e.modifiers);
+    });
+    std::string expected;
+    for (const auto& c : sym_cases) {
+        input_event scan{}; scan.type = EV_MSC; scan.code = MSC_SCAN; scan.value = c.scan;
+        input_event key{}; key.type = EV_KEY; key.code = c.code; key.value = 1;
+        map.process(scan, 0); map.process(key, 0);
+        key.value = 0; map.process(scan, 1); map.process(key, 1);
+        expected += c.text;
+    }
+    CHECK(bytes == expected);
+    CHECK(bytes.find(",./?") != std::string::npos);
+    vterm_free(term);
 }
 
 void all_standard_keys() {
@@ -516,6 +621,10 @@ int main() {
         {"modifiers and Caps", modifiers_caps_and_ctrl_case},
         {"Caps repeat and LED", caps_repeat_and_led},
         {"Sym punctuation and Shift lock", sym_transformed_punctuation_and_locked_shift},
+        {"all v5 Sym printed symbols", sym_full_v5_layout},
+        {"Sym release and repeat capture", sym_release_repeat_capture},
+        {"Sym modifiers and USB isolation", sym_modifiers_and_usb_isolation},
+        {"Sym libvterm output bytes", sym_vterm_output_bytes},
         {"all standard keys", all_standard_keys},
         {"initial snapshot quarantine", snapshots_quarantine_and_modifiers},
         {"SYN_DROPPED resync", syn_dropped_resync_no_ghosts},

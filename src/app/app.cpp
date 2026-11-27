@@ -50,7 +50,7 @@ struct Options {
     std::vector<std::string> command;
 };
 void help() {
-    std::cout << "Cardputer Zero Terminal 0.1.0\n"
+    std::cout << "Cardputer Zero Terminal 0.1.1\n"
         "Usage: cardputer-zero-terminal [options] [-- command [args...]]\n"
         "  --input PATH       Explicit evdev keyboard (auto-detect by default)\n"
         "  --no-grab          Do not exclusively grab keyboard (media keys may leak)\n"

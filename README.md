@@ -2,7 +2,7 @@
 
 Cardputer Zero 向けのネイティブ Linux / LVGL ターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template) をベースに、libvterm と実際の PTY を使用しています。仮想画面と子プロセスの端末サイズは常に **80列×25行**。液晶にはカーソル近傍の **50列×15行**、または **40列×12行**を表示します。
 
-初期リリースです。Linux デスクトップシミュレータと ARM64 クロスビルドが検証対象で、Cardputer Zero 実機での確認はまだ行っていません。実機のキーボードドライバ、アクセス権、画面占有の挙動は実機での確認が必要です。詳細は [設計](docs/design-ja.md) と [テスト結果](docs/testing-ja.md) を参照してください。
+v0.1.1で、内部キーボードのSym記号入力を修正しました。[Sym修正の詳細](docs/sym-input-ja.md) と [修正版のテスト結果](docs/testing-sym-ja.md) を参照してください。ユーザーからv0.1.0の表示がおおむね動作するとの報告がありますが、こちらでは実機によるSym修正の確認は行っていません。開発側の検証対象はLinuxシミュレータとARM64クロスビルドです。[設計](docs/design-ja.md) と [初期版のテスト結果](docs/testing-ja.md) も同梱しています。
 
 以下は実装から保存した320×170のANSIデモ描画です。実機の写真ではありません。
 
@@ -20,6 +20,8 @@ Cardputer Zero 向けのネイティブ Linux / LVGL ターミナルです。[Ca
 - **Fn+F / Z / X / C**: 子プロセスへ通常の上 / 左 / 下 / 右キーを送信。
 - **Fn+Esc**: アプリを終了。**Esc単独**は子プロセスへ送信します。
 - **Ctrl+C**: 本物の端末Ctrl+C。表示移動には使いません。
+
+**Sym**は実機の印字どおりに入力します。例: Sym+V=`,`、Sym+B=`.`、Sym+N=`/`、Sym+M=`?`、Sym+K=`\`、Sym+L=`|`。NumLockなどのLinuxキー名ではなく、Cardputer専用の記号表で変換します。
 
 追従OFFは、通常の入力、時間経過、ズーム変更では解除されません。ズームしてもPTYのサイズは変わらず、子プロセスへSIGWINCHを送りません。手動移動はスクロールバックではありません。表示中の内容は引き続き更新されます。
 
@@ -61,12 +63,12 @@ cpack --preset cp0-cross-deb
 # または cmake --workflow --preset cp0-cross-package
 ```
 
-初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/CardputerZeroTerminal_0.1.0_rev1_arm64.deb` です。
+初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/CardputerZeroTerminal_0.1.1_rev1_arm64.deb` です。
 
 実機へファイルを転送し、実機上でインストールします。この開発作業では実機への転送・インストールは行っていません。
 
 ```sh
-sudo apt install ./CardputerZeroTerminal_0.1.0_rev1_arm64.deb
+sudo apt install ./CardputerZeroTerminal_0.1.1_rev1_arm64.deb
 cardputer-zero-terminal
 # 自動検出で内部キーボードを発見できない場合
 cardputer-zero-terminal --input /dev/input/eventN

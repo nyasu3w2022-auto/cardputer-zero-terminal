@@ -1,6 +1,6 @@
 {
   "name": "cardputer-zero-terminal",
-  "version": "1.0.0",
+  "version-string": "0.1.1",
   "dependencies": [
     "fmt",
     "libpng",
@@ -34,6 +34,5 @@
       "name": "freetype",
       "version": "2.14.3"
     }
-  ],
-  "version-string": "0.1.0"
+  ]
 }

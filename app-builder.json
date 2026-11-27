@@ -2,7 +2,7 @@
   "app_name": "CardputerZeroTerminal",
   "package_name": "cardputer-zero-terminal",
   "bin_name": "cardputer-zero-terminal",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "80x25 virtual terminal with 50x15 and 40x12 cursor-following viewports",
   "store": {
     "summary": "80x25 terminal with cursor-following 50x15 and 40x12 viewports",

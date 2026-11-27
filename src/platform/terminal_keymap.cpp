@@ -11,6 +11,40 @@ bool is_pan(LocalAction action) {
            action == LocalAction::PanDown || action == LocalAction::PanRight;
 }
 
+// The v5 Sym layer deliberately uses spare evdev codes; their Linux names
+// (NumLock, Japanese conversion, numeric keypad, etc.) are NOT their legends.
+// Pair the published DTS's layer-1 codes with the template's printed layout.
+// Never apply this translation to a conventional USB keyboard profile.
+char cardputer_symbol(unsigned int code, int scan, bool sym_active) {
+    struct Symbol { int scan; unsigned int base, translated; char text; };
+    static constexpr Symbol symbols[] = {
+        {0x44, KEY_1, KEY_LEFTBRACE, '!'}, {0x00, KEY_2, KEY_RIGHTBRACE, '@'},
+        {0x01, KEY_3, KEY_SEMICOLON, '#'}, {0x02, KEY_4, KEY_APOSTROPHE, '$'},
+        {0x03, KEY_5, KEY_GRAVE, '%'}, {0x04, KEY_6, KEY_BACKSLASH, '^'},
+        {0x05, KEY_7, KEY_COMMA, '&'}, {0x06, KEY_8, KEY_DOT, '*'},
+        {0x07, KEY_9, KEY_SLASH, '('}, {0x08, KEY_0, KEY_MUHENKAN, ')'},
+        {0x10, KEY_Q, KEY_KPASTERISK, '~'}, {0x11, KEY_W, KEY_NUMLOCK, '`'},
+        {0x12, KEY_E, KEY_SCROLLLOCK, '_'}, {0x13, KEY_R, KEY_KP7, '-'},
+        {0x14, KEY_T, KEY_KP8, '+'}, {0x15, KEY_Y, KEY_KP9, '='},
+        {0x16, KEY_U, KEY_KPMINUS, '['}, {0x17, KEY_I, KEY_KP4, ']'},
+        {0x18, KEY_O, KEY_KP5, '{'}, {0x19, KEY_P, KEY_KP6, '}'},
+        {0x20, KEY_A, KEY_KP1, ';'}, {0x21, KEY_S, KEY_KP2, ':'},
+        {0x22, KEY_D, KEY_KP3, '\''}, {0x24, KEY_G, KEY_KP0, '"'},
+        {0x25, KEY_H, KEY_KPDOT, '<'}, {0x26, KEY_J, KEY_ZENKAKUHANKAKU, '>'},
+        {0x27, KEY_K, KEY_102ND, '\\'}, {0x28, KEY_L, KEY_RO, '|'},
+        {0x35, KEY_V, KEY_KATAKANA, ','}, {0x36, KEY_B, KEY_HIRAGANA, '.'},
+        {0x37, KEY_N, KEY_HENKAN, '/'}, {0x38, KEY_M, KEY_KATAKANAHIRAGANA, '?'}
+    };
+    for (const auto& symbol : symbols) {
+        if (scan >= 0 && scan != symbol.scan) continue;
+        // Translated codes are evidence of Sym even after oneshot/lock changes.
+        // The raw-code fallback requires logical Sym and a matching position.
+        if (code == symbol.translated || (sym_active && code == symbol.base))
+            return symbol.text;
+    }
+    return 0;
+}
+
 // Convert only known v5 physical matrix positions. Never apply to USB scans.
 unsigned int physical_letter(int scan) {
     switch (scan) {
@@ -243,6 +277,15 @@ void TerminalKeymap::emit_press(const Press& press) {
         return;
     }
     event.modifiers = modifiers();
+    if (press.symbol) {
+        // A Sym glyph is already a complete character, not an unshifted US key.
+        // Keep terminal Ctrl/Alt, but don't shift the glyph a second time.
+        event.modifiers = static_cast<VTermModifier>(event.modifiers & ~VTERM_MOD_SHIFT);
+        event.kind = TerminalInputEvent::Kind::Text;
+        event.text.assign(1, press.symbol);
+        emit(event);
+        return;
+    }
     event.key = special_key(press.terminal_code);
     if (event.key == VTERM_KEY_NONE && !cardputer_)
         event.key = keypad_key(press.terminal_code);
@@ -323,7 +366,7 @@ void TerminalKeymap::process(const input_event& event, std::uint64_t now_ms) {
     if (event.value == 2) {
         // A repeat without the matching down is stale/lost input, not a new
         // shortcut. Quarantined keys stay inert until a complete release.
-        if (!press.down || press.quarantined || is_modifier(captured_code)) return;
+        if (!press.down || press.quarantined || (is_modifier(captured_code) && !press.symbol)) return;
         if (press.local) {
             if (!press.repeatable || press.repeat_source == RepeatSource::Timer) return;
             press.repeat_source = RepeatSource::Kernel;
@@ -334,16 +377,15 @@ void TerminalKeymap::process(const input_event& event, std::uint64_t now_ms) {
     if (press.down) return; // Duplicate value=1 is not a fresh press.
     press.down = true;
     press.scan = scan;
-    if (is_modifier(event.code)) {
-        // KEY_NUMLOCK/SCROLLLOCK are also strange Sym-layer payload codes in
-        // v5. They have no documented printable legends; never toggle a lock
-        // from those payloads. Shift lock is KEY_LEFTSHIFT logical down, not
-        // a new Caps event, and is handled by modifiers().
+    press.symbol = cardputer_ ? cardputer_symbol(event.code, scan, sym_active()) : 0;
+    if (is_modifier(event.code) && !press.symbol) {
+        // NumLock/ScrollLock Sym payloads must reach the text route above,
+        // not become locks. Actual logical Shift/Fn/Sym remain modifiers.
         if (event.code == KEY_CAPSLOCK) caps_ = !caps_;
         if (event.code == KEY_NUMLOCK && !cardputer_) num_ = !num_;
         return;
     }
-    press.local = local_action(event.code, scan, press.action);
+    press.local = !press.symbol && local_action(event.code, scan, press.action);
     press.repeatable = press.local && is_pan(press.action);
     press.terminal_code = terminal_code(event.code, scan);
     press.next_repeat = now + repeat_delay_;
