@@ -134,18 +134,23 @@ class PackageIdentity(unittest.TestCase):
         self.assertIn(f"ZRTerm {self.upstream_version}\n".encode(), contents)
         self.assertIn(b"Usage: zrterm [options]", contents)
 
-    def test_07_config_and_conffiles(self):
-        installed = self.payload / "etc/zrterm.conf"
-        self.require_regular_file(installed)
-        self.assertEqual(installed.read_bytes(), (REPOSITORY / "config/zrterm.conf").read_bytes())
-        entries = (self.control / "conffiles").read_text().splitlines()
-        self.assertEqual([entry.strip() for entry in entries if entry.strip()], ["/etc/zrterm.conf"])
-        self.assertEqual({path.name for path in installed.parent.iterdir()}, {"zrterm.conf"})
+    def test_07_no_unused_config_or_audio(self):
+        self.assertFalse((self.payload / "etc").exists(), "Unused system config was packaged")
+        self.assertFalse((self.control / "conffiles").exists(), "Unused conffile metadata remains")
+        self.assertFalse((self.data / "audio").exists(), "Unused demo audio was packaged")
 
     def test_08_runtime_assets_and_fonts(self):
-        for category in ("audio", "fonts", "images"):
+        for category in ("fonts", "images"):
             installed = self.data / category
             self.assertTrue(installed.is_dir(), f"Missing data directory: {category}")
+            source_directory = REPOSITORY / "assets" / category
+            expected_files = {str(path.relative_to(source_directory))
+                              for path in source_directory.rglob("*")
+                              if path.is_file() and path.name != ".DS_Store"}
+            actual_files = {str(path.relative_to(installed))
+                            for path in installed.rglob("*") if path.is_file()}
+            self.assertEqual(actual_files, expected_files,
+                             f"Unexpected or missing packaged {category} assets")
             for source in sorted((REPOSITORY / "assets" / category).rglob("*")):
                 if source.is_file() and source.name != ".DS_Store":
                     target = installed / source.relative_to(REPOSITORY / "assets" / category)
@@ -194,11 +199,11 @@ class PackageIdentity(unittest.TestCase):
 
     def test_12_canonical_namespace_layout(self):
         expected_directories = {
-            ".": {"etc", "usr"},
+            ".": {"usr"},
             "usr": {"bin", "share"},
             "usr/share": {"APPLaunch", "doc", PACKAGE_NAME},
             "usr/share/doc": {PACKAGE_NAME},
-            "usr/share/zrterm": {"audio", "fonts", "images"},
+            "usr/share/zrterm": {"fonts", "images"},
             "usr/share/APPLaunch": {"applications", "share"},
             "usr/share/APPLaunch/share": {"images"},
         }

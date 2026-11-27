@@ -1,34 +1,19 @@
-THIRD-PARTY FONT & ICON LICENSES
+X11 TERMINAL BITMAP FONT LICENSES
 ================================
 
-This directory contains fonts and icon assets under multiple licenses.
-Each asset is governed by its own license terms.
+This directory contains 6x10.bdf and 8x13.bdf from Markus Kuhn's
+Unicode X11 misc-fixed font collection:
+https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html
+Source archive: https://www.cl.cam.ac.uk/~mgk25/download/ucs-fonts.tar.gz
 
-------------------------------------------------------------
-1. Kenney - Input Prompts
-------------------------------------------------------------
+The original copyright declarations are retained unchanged in each BDF:
 
-Created/distributed by Kenney (www.kenney.nl)
+6x10.bdf:
+COPYRIGHT "Public domain terminal emulator font.  Share and enjoy."
 
-License: Creative Commons Zero (CC0 1.0)
-http://creativecommons.org/publicdomain/zero/1.0/
+8x13.bdf:
+COPYRIGHT "Public domain font.  Share and enjoy."
 
-This asset is dedicated to the public domain.
-You may use it for any purpose, including commercial use.
-
-------------------------------------------------------------
-2. Phosphor Icons
-------------------------------------------------------------
-
-Copyright (c) 2020 Phosphor Icons
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to use,
-copy, modify, merge, publish, distribute, sublicense, and/or sell copies...
-
-(Full MIT license text must be preserved)
-
-X11 terminal bitmap fonts: 6x10.bdf and 8x13.bdf
-Source: https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html
-Public domain fonts. Share and enjoy.
-Copyright declarations are retained inside each BDF file.
+The unused Kenney and Phosphor demo font assets have been removed from
+this application. The Template-derived simulator images are covered by
+the repository's preserved Template MIT license, not by these font terms.

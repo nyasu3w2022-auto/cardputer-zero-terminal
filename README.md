@@ -16,6 +16,8 @@ MANモードではステータスラインがオレンジ系になります。
 
 ![50×15・MANモード](screenshot/terminal-50x15-man.png)
 
+mainでは2026-11-27のストア準備点検に合わせ、未使用Templateファイルを整理し、ストア説明と日本語・中国語のローカライズを更新しています。バージョン番号は次のリリースまで0.1.4のままです。既存のv0.1.4タグ・Release成果物は変更していません。[ストア準備とガイドライン点検](docs/store-readiness-ja.md)を参照してください。日本語描画は調査段階で、まだ実装していません。
+
 ## 表示と操作
 
 50×15 は6×10ピクセルの X11 ビットマップフォントで300×150ピクセルを使用します。40×12 は8×13フォントで320×156ピクセルです。アンチエイリアスや縮小は使用しません。下端には `AUTO` / `MAN`、表示サイズ、仮想画面の表示範囲を表示します。範囲外のカーソルは `C列,行` で示します。
@@ -43,7 +45,7 @@ C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType�
 sudo apt install build-essential ninja-build libpng-dev libjpeg-dev \
   libfmt-dev libsdl2-dev libfreetype-dev zlib1g-dev
 # UbuntuなどのCMakeが古い場合は、別途3.31以上を用意してください。
-cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm -DAPP_CONFIG_FILE=
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm
 cmake --build --preset linux-x86-64-dbg -j 6
 ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
 ./build/linux-x86-64/Debug/zrterm
@@ -65,13 +67,13 @@ SDLシミュレータでは **右AltをFnとして押しながら**操作しま�
 
 ```sh
 sudo apt install crossbuild-essential-arm64 dpkg-dev
-cmake --preset cp0-cross -DAPP_NAME=zrterm -DAPP_CONFIG_FILE=/etc/zrterm.conf
+cmake --preset cp0-cross -DAPP_NAME=zrterm
 cmake --build --preset cp0-cross-rel -j 6
 cpack --preset cp0-cross-deb
 # または cmake --workflow --preset cp0-cross-package
 ```
 
-初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/ZRTerm_0.1.4_rev1_arm64.deb` です。上の `-DAPP_NAME` と `-DAPP_CONFIG_FILE` は旧ビルドキャッシュを再利用する場合にも新しい識別名を使うための指定です。表示名が古いキャッシュでは `-DAPP_DISPLAY_NAME=ZRTerm` も指定してください。
+初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/ZRTerm_0.1.4_rev1_arm64.deb` です。上の `-DAPP_NAME` は旧ビルドキャッシュを再利用する場合にも新しい識別名を使うための指定です。表示名が古いキャッシュでは `-DAPP_DISPLAY_NAME=ZRTerm` も指定してください。
 
 実機へファイルを転送し、実機上でインストールします。この開発作業では実機への転送・インストールは行っていません。
 
@@ -98,11 +100,11 @@ zrterm --large
 
 日本語IME、日本語グリフの網羅、スクロールバック、選択・コピー、タブ、フォント設定の保存は今回の範囲外です。libvtermはUTF-8と全角セルを処理しますが、同梱BDFにない文字は `?` になります。全角は2セルを維持します。`TERM=xterm-256color` を設定するため、端末定義用の `ncurses-term` をパッケージ依存に含めています。完全なxterm互換性を保証するものではありません。
 
-`src/model/terminal_model.*` がlibvtermの80×25モデル、`terminal_viewport.*` が追従・表示位置、`src/platform/pty_session.*` が実PTY、`terminal_input.*` / `terminal_keymap.*` がevdev入力を担当します。ViewModelがローカル操作と子プロセス入力を分離し、`src/view/screens/terminal_screen.*` が320×170のピクセルをLVGLへ描画します。テンプレートのデモ用クラスは残していますが、端末のライフサイクルからは使用しません。
+`src/model/terminal_model.*` がlibvtermの80×25モデル、`terminal_viewport.*` が追従・表示位置、`src/platform/pty_session.*` が実PTY、`terminal_input.*` / `terminal_keymap.*` がevdev入力を担当します。ViewModelがローカル操作と子プロセス入力を分離し、`src/view/screens/terminal_screen.*` が320×170のピクセルをLVGLへ描画します。未使用だったTemplateのデモ画面・基底クラス・専用ウィジェットは削除し、端末とシミュレータが実際に使う経路だけを残しています。
 
-`/etc/zrterm.conf` はテンプレート互換の予約ファイルで、今回の端末アプリは読み込みません。設定は起動引数で指定してください。
+mainの整理後は、実際には読み込んでいなかった予約設定ファイルとそのインストール処理を削除しました。設定は起動引数で指定します。永続的なアプリ設定は保存していません。今後追加する場合は `$HOME/.config/zrterm/` を使用する方針です。過去にインストール済みの設定ファイルを削除する処理は追加しません。
 
-`app-builder.json` の識別情報はこのパッケージに合わせています。`store` は未公開の草案で、`share_code` は未割り当ての空文字です。ローカルの構造検証が成功してもストア提出可能とは限りません。今回の公開先はユーザー所有の**非公開GitHubリポジトリ**だけで、ストア公開は行っていません。
+`app-builder.json` の識別情報はこのパッケージに合わせています。`store` は未公開の準備用メタデータです。共有コード `ZRTM` をユーザー承認で設定しましたが、予約・公開済みという意味ではありません。公式ポリシーのローカル検証と実機レビューは別です。今回の公開先はユーザー所有の**非公開GitHubリポジトリ**だけで、ストア公開は行っていません。
 
 ## License / provenance
 

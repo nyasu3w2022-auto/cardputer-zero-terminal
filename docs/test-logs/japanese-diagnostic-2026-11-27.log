@@ -1,0 +1,57 @@
+Japanese bytewise cursor=0,11
+0: width=2 chars=65e5,
+1: width=1 chars=ffffffff,
+2: width=2 chars=672c,
+3: width=1 chars=ffffffff,
+4: width=2 chars=8a9e,
+5: width=1 chars=ffffffff,
+6: width=2 chars=3042,
+7: width=1 chars=ffffffff,
+NFD kana bytewise cursor=0,4
+0: width=2 chars=304b,3099,
+1: width=1 chars=ffffffff,
+2: width=2 chars=306f,309a,
+3: width=1 chars=ffffffff,
+4: width=1 chars=
+5: width=1 chars=
+6: width=1 chars=
+7: width=1 chars=
+wrap at col79 cursor=1,2
+0: width=2 chars=65e5,
+1: width=1 chars=ffffffff,
+2: width=1 chars=
+3: width=1 chars=
+4: width=1 chars=
+5: width=1 chars=
+6: width=1 chars=
+7: width=1 chars=
+load assets/fonts/6x10.bdf ok=1 heap_delta=276368 sizeof_glyph=48 error=
+font find 65e5=0 base_fallback=1
+font find 3042=0 base_fallback=1
+font find ff71=0 base_fallback=1
+font find 3099=0 base_fallback=1
+font find 309a=0 base_fallback=1
+load assets/fonts/8x13.bdf ok=1 heap_delta=632656 sizeof_glyph=48 error=
+font find 65e5=0 base_fallback=1
+font find 3042=0 base_fallback=1
+font find ff71=1 base_fallback=0
+font find 3099=0 base_fallback=1
+font find 309a=0 base_fallback=1
+load /home/ubuntu/cardputer_review/font-research/misaki/misaki_gothic.bdf ok=1 heap_delta=997664 sizeof_glyph=48 error=
+font find 65e5=1 base_fallback=0
+font find 3042=1 base_fallback=0
+font find ff71=1 base_fallback=0
+font find 3099=0 base_fallback=1
+font find 309a=0 base_fallback=1
+load /home/ubuntu/cardputer_review/font-research/mplus/mplus_j10r.bdf ok=0 heap_delta=82720 sizeof_glyph=48 error=Invalid BDF /home/ubuntu/cardputer_review/font-research/mplus/mplus_j10r.bdf: Font is not the requested fixed-width ASCII font
+font find 65e5=0 base_fallback=1
+font find 3042=0 base_fallback=1
+font find ff71=0 base_fallback=1
+font find 3099=0 base_fallback=1
+font find 309a=0 base_fallback=1
+load /home/ubuntu/cardputer_review/font-research/mplus/mplus_j12r.bdf ok=0 heap_delta=82192 sizeof_glyph=48 error=Invalid BDF /home/ubuntu/cardputer_review/font-research/mplus/mplus_j12r.bdf: Font is not the requested fixed-width ASCII font
+font find 65e5=0 base_fallback=1
+font find 3042=0 base_fallback=1
+font find ff71=0 base_fallback=1
+font find 3099=0 base_fallback=1
+font find 309a=0 base_fallback=1

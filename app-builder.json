@@ -5,8 +5,8 @@
   "version": "0.1.4",
   "description": "80x25 virtual terminal with 50x15 and 40x12 cursor-following viewports",
   "store": {
-    "summary": "80x25 terminal with cursor-following 50x15 and 40x12 viewports",
-    "description": "Native Linux terminal with an exclusive internal-keyboard input path. This listing is a draft: no share code has been assigned and no AppStore publication has been requested. Child commands can access the network under the launching user's permissions.",
+    "summary": "80x25 terminal with a movable, cursor-following viewport",
+    "description": "ZRTerm is a native Linux terminal for Cardputer Zero. The PTY stays at 80 columns by 25 rows, while the screen shows a movable 50x15 or 40x12 viewport. Fn+Q toggles cursor following, Fn+W/A/S/D pans, and Fn+I/U selects the viewport size. AUTO and MAN use distinct status colors. Fn+F/Z/X/C sends terminal arrow keys; Ctrl+C remains terminal input; Fn+Esc exits. Uses the launching user's shell and permissions, not a root service. Commands can use the network. This preview does not yet provide Japanese/CJK glyph rendering, an IME, scrollback, tabs, or copy/paste.",
     "categories": [
       "System Tools",
       "Development"
@@ -23,7 +23,7 @@
       "github": "nyasu3w2022-auto",
       "display_name": "nyasu3w2022-auto"
     },
-    "share_code": "",
+    "share_code": "ZRTM",
     "permissions": {
       "camera": false,
       "microphone": false,
@@ -32,6 +32,18 @@
       "additional_hardware": false,
       "background_service": false,
       "external_display": false
+    },
+    "locales": {
+      "ja": {
+        "title": "ZRTerm",
+        "summary": "80×25の仮想画面を、移動・カーソル追従する表示窓で使うターミナル",
+        "description": "Cardputer Zero向けのネイティブLinuxターミナルです。端末サイズは80列×25行に固定し、50×15または40×12の範囲を表示します。Fn+Qでカーソル追従、Fn+W/A/S/Dで表示範囲の移動、Fn+I/Uで表示サイズを選択します。AUTO/MANはステータス色でも区別できます。Fn+F/Z/X/Cは端末の方向キー、Ctrl+Cは端末入力、Fn+Escは終了です。起動ユーザーの権限でシェルを実行し、コマンドからネットワークを利用できます。このプレビューでは日本語/CJKの字形表示、IME、スクロールバック、タブ、コピー・貼り付けは未対応です。"
+      },
+      "zh-CN": {
+        "title": "ZRTerm",
+        "summary": "80×25虚拟终端，可移动视窗并自动跟随光标",
+        "description": "面向Cardputer Zero的原生Linux终端。PTY固定为80列×25行，屏幕显示50×15或40×12的可移动视窗。Fn+Q切换光标跟随，Fn+W/A/S/D移动视窗，Fn+I/U选择显示大小。AUTO/MAN使用不同状态栏颜色。Fn+F/Z/X/C发送终端方向键，Ctrl+C保持终端输入，Fn+Esc退出。Shell使用启动用户的权限，命令可访问网络。本预览版尚不支持日文/CJK字形显示、输入法、回滚、标签页或复制粘贴。"
+      }
     }
   }
 }
