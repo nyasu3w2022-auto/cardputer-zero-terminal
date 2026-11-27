@@ -119,10 +119,14 @@ void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport
     if (!warning.empty()) text += " " + warning;
     text.resize(std::min(text.size(), static_cast<size_t>(viewport.columns())));
     const int sy = kHeight-ch;
-    fill(left,sy,right-left,ch,0xff141920U);
+    // Color the UI status band only; never change the child's ANSI palette.
+    // Keep the mode-specific background even when warning text takes priority.
+    const uint32_t status_bg = viewport.following() ? 0xff141920U : 0xff2a1d0cU;
+    const uint32_t status_fg = viewport.following() ? 0xff87d2ffU : 0xffffbc70U;
+    fill(left,sy,right-left,ch,status_bg);
     for (size_t i=0; i<text.size(); ++i)
         draw_glyph(font,font.glyph(static_cast<uint8_t>(text[i])),left+static_cast<int>(i)*cw,sy,left,right,sy,kHeight,
-                   warning.empty()?0xff87d2ffU:0xffffbc70U,false);
+                   warning.empty()?status_fg:0xffffbc70U,false);
     lv_image_cache_drop(&descriptor_);
     lv_obj_invalidate(image_);
 }

@@ -1,0 +1,159 @@
+=== Host build / input tests / CTest / initial integration ===
+-- /home/ubuntu/cardputer-zero-terminal/src/config/lv_conf.h
+-- Using configuration: /home/ubuntu/cardputer-zero-terminal/src/config/lv_conf.h
+-- Enabling the building of ThorVG internal
+-- Configuring DESKTOP build
+-- Configuring done (0.6s)
+-- Generating done (0.3s)
+-- Build files have been written to: /home/ubuntu/cardputer-zero-terminal/build/linux-x86-64
+[0/2] Re-checking globbed directories...
+[1/6] Building CXX object CMakeFiles/cardputer-zero-terminal_view.dir/Debug/src/view/screens/terminal_screen.cpp.o
+[2/6] Linking CXX static library Debug/libcardputer-zero-terminal_view.a
+[3/6] Building CXX object CMakeFiles/cardputer-zero-terminal_core.dir/Debug/src/app/app.cpp.o
+[4/6] Building CXX object CMakeFiles/cardputer-zero-terminal_core.dir/Debug/src/app/desktop_simulator_frame.cpp.o
+[5/6] Linking CXX static library Debug/libcardputer-zero-terminal_core.a
+[6/6] Linking CXX executable Debug/cardputer-zero-terminal
+PASS safe defaults
+PASS all Fn raw/media/scan actions
+PASS Q/zoom/quit one shot
+PASS media and USB isolation
+PASS release capture
+PASS terminal route capture
+PASS kernel repeat ownership
+PASS fallback repeat ownership
+PASS repeat timing and multikey
+PASS terminal repeat and orphans
+PASS Fn arrows versus Ctrl+C
+PASS modifiers and Caps
+PASS Caps repeat and LED
+PASS Sym punctuation and Shift lock
+PASS all v5 Sym printed symbols
+PASS Sym release and repeat capture
+PASS Sym modifiers and USB isolation
+PASS Sym libvterm output bytes
+PASS all standard keys
+PASS initial snapshot quarantine
+PASS SYN_DROPPED resync
+PASS scan consumption
+PASS invalid events and callback mutation
+PASS evdev failure cleanup
+24 input tests passed (no LVGL or input device required)
+Test project /home/ubuntu/cardputer-zero-terminal/build/linux-x86-64
+    Start 1: terminal_core
+1/4 Test #1: terminal_core ....................   Passed    0.01 sec
+    Start 2: pty_session
+2/4 Test #2: pty_session ......................   Passed    1.10 sec
+    Start 3: terminal_input
+3/4 Test #3: terminal_input ...................   Passed    0.00 sec
+    Start 4: bitmap_font
+4/4 Test #4: bitmap_font ......................   Passed    0.05 sec
+
+[0;32m100% tests passed[0;0m out of 4
+
+Total Test time (real) =   1.17 sec
+PASS default
+PASS toggle ignores repeat
+PASS pan repeat and Fn release order
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:134: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors = set(image.convert('RGB').crop(bounds).getdata())
+PASS zoom preserves manual top-left
+PASS large selection is idempotent
+PASS clickable virtual keyboard
+PASS real PTY key bytes / local isolation
+PASS PTY size remains 25 80
+PASS Ctrl+C interrupts foreground process
+PASS real Alt Ctrl Shift are preserved
+PASS Vim full-screen edit and save
+PASS manual mode survives typing and new output
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:134: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors = set(image.convert('RGB').crop(bounds).getdata())
+PASS status compact AUTO colors
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:134: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors = set(image.convert('RGB').crop(bounds).getdata())
+PASS status compact MAN colors after Fn+Q
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:134: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors = set(image.convert('RGB').crop(bounds).getdata())
+PASS status compact AUTO colors after second Fn+Q
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:134: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors = set(image.convert('RGB').crop(bounds).getdata())
+PASS status MAN colors after Fn pan
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:134: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors = set(image.convert('RGB').crop(bounds).getdata())
+PASS status MAN colors survive large zoom
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:134: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors = set(image.convert('RGB').crop(bounds).getdata())
+PASS status large AUTO colors
+18 simulator integration checks passed
+
+=== Final integration (Pillow API compatibility adjusted) ===
+PASS default
+PASS toggle ignores repeat
+PASS pan repeat and Fn release order
+PASS zoom preserves manual top-left
+PASS large selection is idempotent
+PASS clickable virtual keyboard
+PASS real PTY key bytes / local isolation
+PASS PTY size remains 25 80
+PASS Ctrl+C interrupts foreground process
+PASS real Alt Ctrl Shift are preserved
+PASS Vim full-screen edit and save
+PASS manual mode survives typing and new output
+PASS status compact AUTO colors
+PASS status compact MAN colors after Fn+Q
+PASS status compact AUTO colors after second Fn+Q
+PASS status MAN colors after Fn pan
+PASS status MAN colors survive large zoom
+PASS status large AUTO colors
+18 simulator integration checks passed
+
+=== ARM64 Release build ===
+-- /home/ubuntu/cardputer-zero-terminal/src/config/lv_conf.h
+-- Using configuration: /home/ubuntu/cardputer-zero-terminal/src/config/lv_conf.h
+-- Enabling the building of ThorVG internal
+-- Configuring CM0/aarch64 Linux build
+-- Using CM0 SDK root: /home/ubuntu/cardputer-zero-terminal/.cache/sdk_bsp-src
+-- Using CM0 dependency root: /home/ubuntu/cardputer-zero-terminal/.cache/sdk_bsp-src
+-- Found multiarch include: /home/ubuntu/cardputer-zero-terminal/.cache/sdk_bsp-src/usr/include/aarch64-linux-gnu
+-- Missing fmt in BSP sysroot, fetching from GitHub because CM0_ALLOW_FETCH_DEPS=ON
+-- Version: 10.1.0
+-- Build type:
+-- Configuring done (0.5s)
+-- Generating done (0.3s)
+-- Build files have been written to: /home/ubuntu/cardputer-zero-terminal/build/cp0-cross
+[0/2] Re-checking globbed directories...
+[1/6] Building CXX object CMakeFiles/cardputer-zero-terminal_core.dir/Release/src/app/desktop_simulator_frame.cpp.o
+[2/6] Building CXX object CMakeFiles/cardputer-zero-terminal_view.dir/Release/src/view/screens/terminal_screen.cpp.o
+[3/6] Linking CXX static library Release/libcardputer-zero-terminal_view.a
+[4/6] Building CXX object CMakeFiles/cardputer-zero-terminal_core.dir/Release/src/app/app.cpp.o
+[5/6] Linking CXX static library Release/libcardputer-zero-terminal_core.a
+[6/6] Linking CXX executable Release/cardputer-zero-terminal
+
+=== Debian package and launcher checks ===
+CPack: Create package using DEB
+CPack: Install projects
+CPack: - Install project: cardputer-zero-terminal [Release]
+CPack: Create package
+CPack: - package: /home/ubuntu/cardputer-zero-terminal/dist/ZRTerm_0.1.2_rev1_arm64.deb generated.
+-- app-builder/package validation passed
+Architecture: arm64
+Depends: ncurses-term, libc6 (>= 2.38), libstdc++6 (>= 13.2), libgcc-s1, libfreetype6, libpng16-16, libjpeg62-turbo, zlib1g
+Description: 80x25 virtual terminal with a cursor-following viewport
+Maintainer: nyasu3w2022-auto <252837704+nyasu3w2022-auto@users.noreply.github.com>
+Package: cardputer-zero-terminal
+Priority: optional
+Section: utils
+Version: 0.1.2-rev1
+Installed-Size: 4161
+/home/ubuntu/cardputer_review/package-v0.1.2/usr/bin/cardputer-zero-terminal: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, BuildID[sha1]=e6054d3dcb6631c90dae0b6c0513dd032825f09f, for GNU/Linux 3.7.0, not stripped
+[Desktop Entry]
+Type=Application
+Name=ZRTerm
+Comment=80x25 virtual terminal with a cursor-following viewport
+Exec=/usr/bin/cardputer-zero-terminal
+Icon=share/images/zrterm.png
+Terminal=false
+Categories=Utility;
+StartupNotify=false
+Launcher icon bytes match source; old icon absent; in-place upgrade identity preserved
+
+AUTO/MAN compact demo: pixels above status band matched byte-for-byte

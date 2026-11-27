@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import time
 
+from PIL import Image
+
 parser = argparse.ArgumentParser()
 parser.add_argument('--binary', default='build/linux-x86-64/Debug/cardputer-zero-terminal')
 parser.add_argument('--output', default='build/simulator-tests')
@@ -53,8 +55,10 @@ class Run:
     def __init__(self, name, command=None):
         self.name = name
         self.state = output / (name + '.json')
+        self.capture = output / (name + '.png')
+        self.capture.unlink(missing_ok=True)  # never accept a PNG from an earlier run
         self.log = open(output / (name + '.log'), 'w')
-        argv = [binary, '--capture', str(output / (name + '.png')),
+        argv = [binary, '--capture', str(self.capture),
                 '--state-file', str(self.state), '--quit-after', '8000']
         argv += ['--demo'] if command is None else ['--', *command]
         self.process = subprocess.Popen(argv, stdout=self.log, stderr=subprocess.STDOUT)
@@ -64,7 +68,7 @@ class Run:
             if self.process.poll() is not None:
                 raise RuntimeError(f'{name}: exited before window opened')
             try:
-                windows = xd('search', '--pid', self.process.pid, '--name', 'Cardputer Zero Terminal').splitlines()
+                windows = xd('search', '--pid', self.process.pid, '--name', 'ZRTerm').splitlines()
                 if windows:
                     self.window = windows[0]
                     break
@@ -115,6 +119,25 @@ def check(name, function):
     print(f'PASS {name}', flush=True)
 
 
+def check_status_colors(run, state, viewport, follow):
+    assert (state['columns'], state['rows']) == viewport, state
+    assert state['follow'] is follow, state
+    # Native display coordinates only: exclude terminal text and side margins.
+    # PIL crop uses an exclusive right/bottom edge; cell heights are 10 and 13.
+    bounds = {(50, 15): (10, 160, 310, 170),
+              (40, 12): (0, 157, 320, 170)}[viewport]
+    foreground, background = (((135, 210, 255), (20, 25, 32)) if follow else
+                              ((255, 188, 112), (42, 29, 12)))
+    with Image.open(run.capture) as image:
+        assert image.format == 'PNG', (run.capture, image.format)
+        assert image.size == (320, 170), (run.capture, image.size)
+        band = image.convert('RGB').crop(bounds)
+        colors = {color for _count, color in band.getcolors(maxcolors=band.width * band.height)}
+    mode = 'AUTO' if follow else 'MAN'
+    assert foreground in colors, (run.name, mode, 'status foreground', foreground, bounds)
+    assert background in colors, (run.name, mode, 'status background', background, bounds)
+
+
 def default():
     state = Run('default').end()
     assert (state['columns'], state['rows'], state['follow']) == (50, 15, True), state
@@ -159,6 +182,7 @@ def zoom_preserves_manual():
     run.fn('u')
     state = run.end()
     assert (state['columns'], state['rows'], state['x'], state['y'], state['follow']) == (50, 15, 2, 9, False), state
+    check_status_colors(run, state, (50, 15), False)
 
 
 def large_manual():
@@ -276,6 +300,46 @@ def manual_output():
     assert (state['cursor_col'], state['cursor_row']) == (79, 24), state
 
 
+def status_compact_auto():
+    run = Run('status-compact-auto')
+    check_status_colors(run, run.end(), (50, 15), True)
+
+
+def status_compact_manual():
+    run = Run('status-compact-manual')
+    run.fn('q')
+    check_status_colors(run, run.end(), (50, 15), False)
+
+
+def status_compact_auto_restored():
+    run = Run('status-compact-auto-restored')
+    run.fn('q')
+    run.fn('q')
+    check_status_colors(run, run.end(), (50, 15), True)
+
+
+def status_pan_manual():
+    run = Run('status-pan-manual')
+    run.fn('d')
+    state = run.end()
+    assert state['x'] >= 1, state
+    check_status_colors(run, state, (50, 15), False)
+
+
+def status_zoom_manual():
+    run = Run('status-zoom-manual')
+    run.fn('q')
+    run.fn('i')
+    run.fn('i')  # repeated large selection must retain manual mode and colors
+    check_status_colors(run, run.end(), (40, 12), False)
+
+
+def status_large_auto():
+    run = Run('status-large-auto')
+    run.fn('i')
+    check_status_colors(run, run.end(), (40, 12), True)
+
+
 passed = 0
 for name, function in [('default', default), ('toggle ignores repeat', toggle_hold),
                        ('pan repeat and Fn release order', pan_hold),
@@ -287,7 +351,13 @@ for name, function in [('default', default), ('toggle ignores repeat', toggle_ho
                        ('Ctrl+C interrupts foreground process', interrupt),
                        ('real Alt Ctrl Shift are preserved', pty_modifiers),
                        ('Vim full-screen edit and save', editor),
-                       ('manual mode survives typing and new output', manual_output)]:
+                       ('manual mode survives typing and new output', manual_output),
+                       ('status compact AUTO colors', status_compact_auto),
+                       ('status compact MAN colors after Fn+Q', status_compact_manual),
+                       ('status compact AUTO colors after second Fn+Q', status_compact_auto_restored),
+                       ('status MAN colors after Fn pan', status_pan_manual),
+                       ('status MAN colors survive large zoom', status_zoom_manual),
+                       ('status large AUTO colors', status_large_auto)]:
     if not args.only or args.only in name:
         check(name, function)
         passed += 1

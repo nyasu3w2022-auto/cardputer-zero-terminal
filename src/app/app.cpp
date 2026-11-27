@@ -50,7 +50,7 @@ struct Options {
     std::vector<std::string> command;
 };
 void help() {
-    std::cout << "Cardputer Zero Terminal 0.1.1\n"
+    std::cout << "ZRTerm 0.1.2\n"
         "Usage: cardputer-zero-terminal [options] [-- command [args...]]\n"
         "  --input PATH       Explicit evdev keyboard (auto-detect by default)\n"
         "  --no-grab          Do not exclusively grab keyboard (media keys may leak)\n"
@@ -100,7 +100,7 @@ bool parse(int argc, char** argv, Options& result, std::string& error) {
 std::string demo_screen() {
     std::string bytes = "\x1b[2J\x1b[H\x1b[?25l";
     const std::vector<std::string> rows = {
-        "Cardputer Zero Terminal - virtual 80x25",
+        "ZRTerm - virtual 80x25",
         "\x1b[36mABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789\x1b[0m",
         "0O 1lI 2Z 5S 6G 8B [] {} () <> / \\ | _ - + =", "",
         "user@cardputerzero:~$ stty size", "25 80", "", "#include <stdio.h>", "", "int main(void) {",
