@@ -1,0 +1,251 @@
+=== identity-v0.1.3-host.log ===
+-- /home/ubuntu/cardputer-zero-terminal/src/config/lv_conf.h
+-- Using configuration: /home/ubuntu/cardputer-zero-terminal/src/config/lv_conf.h
+-- Enabling the building of ThorVG internal
+-- Configuring DESKTOP build
+-- Configuring done (0.4s)
+-- Generating done (0.3s)
+-- Build files have been written to: /home/ubuntu/cardputer-zero-terminal/build/linux-x86-64
+[0/2] Re-checking globbed directories...
+[1/38] Building CXX object CMakeFiles/zrterm_platform.dir/Debug/src/platform/terminal_keymap.cpp.o
+[2/38] Building CXX object CMakeFiles/zrterm_model.dir/Debug/src/model/base_model.cpp.o
+[3/38] Building CXX object CMakeFiles/zrterm_platform.dir/Debug/src/platform/linux_input.cpp.o
+[4/38] Building CXX object CMakeFiles/zrterm_platform.dir/Debug/src/platform/device_status.cpp.o
+[5/38] Building CXX object CMakeFiles/zrterm_platform.dir/Debug/src/platform/pty_session.cpp.o
+[6/38] Building CXX object CMakeFiles/zrterm_model.dir/Debug/src/model/terminal_model.cpp.o
+[7/38] Building CXX object CMakeFiles/zrterm_model.dir/Debug/src/model/terminal_viewport.cpp.o
+[8/38] Building CXX object CMakeFiles/zrterm_platform.dir/Debug/src/platform/screenshot_service.cpp.o
+/home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.cpp: In function ‘std::string platform::screenshot::{anonymous}::timestamp_filename()’:
+/home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.cpp:60:63: warning: ‘snprintf’ output may be truncated before the last format character [-Wformat-truncation=]
+   60 |                   "template_%04d%02d%02d_%02d%02d%02d_%03d.png",
+      |                                                               ^
+/home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.cpp:58:18: note: ‘snprintf’ output between 33 and 93 bytes into a destination of size 48
+   58 |     std::snprintf(buffer,
+      |     ~~~~~~~~~~~~~^~~~~~~~
+   59 |                   sizeof(buffer),
+      |                   ~~~~~~~~~~~~~~~
+   60 |                   "template_%04d%02d%02d_%02d%02d%02d_%03d.png",
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   61 |                   local_time.tm_year + 1900,
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~
+   62 |                   local_time.tm_mon + 1,
+      |                   ~~~~~~~~~~~~~~~~~~~~~~
+   63 |                   local_time.tm_mday,
+      |                   ~~~~~~~~~~~~~~~~~~~
+   64 |                   local_time.tm_hour,
+      |                   ~~~~~~~~~~~~~~~~~~~
+   65 |                   local_time.tm_min,
+      |                   ~~~~~~~~~~~~~~~~~~
+   66 |                   local_time.tm_sec,
+      |                   ~~~~~~~~~~~~~~~~~~
+   67 |                   static_cast<int>(milliseconds.count()));
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[9/38] Building CXX object CMakeFiles/zrterm_platform.dir/Debug/src/platform/terminal_input.cpp.o
+[10/38] Linking CXX static library Debug/libzrterm_model.a
+[11/38] Linking CXX static library Debug/libzrterm_platform.a
+[12/38] Building CXX object CMakeFiles/zrterm_reactive.dir/Debug/src/reactive/bindings.cpp.o
+[13/38] Building CXX object CMakeFiles/zrterm_reactive.dir/Debug/src/reactive/subjects.cpp.o
+[14/38] Linking CXX static library Debug/libzrterm_reactive.a
+[15/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/theme.cpp.o
+[16/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/screens/base_screen.cpp.o
+[17/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/widgets/bitmap_font.cpp.o
+[18/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/screens/terminal_screen.cpp.o
+[19/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/screens/apple_screen.cpp.o
+[20/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/screens/butter_screen.cpp.o
+[21/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/widgets/icon_button.cpp.o
+[22/38] Building CXX object CMakeFiles/zrterm_viewmodel.dir/Debug/src/viewmodel/base_viewmodel.cpp.o
+[23/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/widgets/help_popup.cpp.o
+[24/38] Building CXX object CMakeFiles/zrterm_viewmodel.dir/Debug/src/viewmodel/terminal_viewmodel.cpp.o
+[25/38] Linking CXX static library Debug/libzrterm_viewmodel.a
+[26/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/widgets/navbar.cpp.o
+[27/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/widgets/titlebar.cpp.o
+[28/38] Building CXX object CMakeFiles/zrterm_view.dir/Debug/src/view/widgets/toast.cpp.o
+[29/38] Linking CXX static library Debug/libzrterm_view.a
+[30/38] Building CXX object CMakeFiles/zrterm_core.dir/Debug/src/app/application_config.cpp.o
+[31/38] Building CXX object CMakeFiles/zrterm.dir/Debug/src/main.cpp.o
+[32/38] Building CXX object CMakeFiles/zrterm_core.dir/Debug/src/app/app.cpp.o
+[33/38] Building CXX object CMakeFiles/zrterm_core.dir/Debug/src/app/desktop_virtual_keypad.cpp.o
+[34/38] Building CXX object CMakeFiles/zrterm_core.dir/Debug/src/app/asset_manager.cpp.o
+[35/38] Building CXX object CMakeFiles/zrterm_core.dir/Debug/src/app/screen_namager.cpp.o
+[36/38] Building CXX object CMakeFiles/zrterm_core.dir/Debug/src/app/desktop_simulator_frame.cpp.o
+[37/38] Linking CXX static library Debug/libzrterm_core.a
+[38/38] Linking CXX executable Debug/zrterm
+ZRTerm 0.1.3
+Usage: zrterm [options] [-- command [args...]]
+  --input PATH       Explicit evdev keyboard (auto-detect by default)
+  --no-grab          Do not exclusively grab keyboard (media keys may leak)
+  --large            Start in 40x12 mode (default: 50x15)
+  --fb PATH          Framebuffer device in fbdev builds
+  --drm PATH         DRM device in DRM builds
+  --demo             Deterministic ANSI demonstration, without a child shell
+  --capture FILE     Save final native 320x170 frame as PNG
+  --quit-after MS    Exit after duration (testing)
+  --state-file FILE  Save final viewport/cursor state as JSON (testing)
+  --help             Show help without opening display/input
+Device: Fn+Q follow; Fn+W/A/S/D pan; Fn+I/U large/compact; Fn+Esc exit.
+Desktop: hold Right Alt as Fn, or use the clickable virtual keyboard.
+ESC alone, Ctrl+C and Fn+F/Z/X/C go to the child terminal.
+PASS safe defaults
+PASS all Fn raw/media/scan actions
+PASS Q/zoom/quit one shot
+PASS media and USB isolation
+PASS release capture
+PASS terminal route capture
+PASS kernel repeat ownership
+PASS fallback repeat ownership
+PASS repeat timing and multikey
+PASS terminal repeat and orphans
+PASS Fn arrows versus Ctrl+C
+PASS modifiers and Caps
+PASS Caps repeat and LED
+PASS Sym punctuation and Shift lock
+PASS all v5 Sym printed symbols
+PASS Sym release and repeat capture
+PASS Sym modifiers and USB isolation
+PASS Sym libvterm output bytes
+PASS all standard keys
+PASS initial snapshot quarantine
+PASS SYN_DROPPED resync
+PASS scan consumption
+PASS invalid events and callback mutation
+PASS evdev failure cleanup
+24 input tests passed (no LVGL or input device required)
+Test project /home/ubuntu/cardputer-zero-terminal/build/linux-x86-64
+    Start 1: terminal_core
+1/4 Test #1: terminal_core ....................   Passed    0.01 sec
+    Start 2: pty_session
+2/4 Test #2: pty_session ......................   Passed    1.10 sec
+    Start 3: terminal_input
+3/4 Test #3: terminal_input ...................   Passed    0.00 sec
+    Start 4: bitmap_font
+4/4 Test #4: bitmap_font ......................   Passed    0.06 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   1.17 sec
+PASS default
+PASS toggle ignores repeat
+PASS pan repeat and Fn release order
+PASS zoom preserves manual top-left
+PASS large selection is idempotent
+PASS clickable virtual keyboard
+PASS real PTY key bytes / local isolation
+PASS PTY size remains 25 80
+PASS Ctrl+C interrupts foreground process
+PASS real Alt Ctrl Shift are preserved
+PASS Vim full-screen edit and save
+PASS manual mode survives typing and new output
+PASS status compact AUTO colors
+PASS status compact MAN colors after Fn+Q
+PASS status compact AUTO colors after second Fn+Q
+PASS status MAN colors after Fn pan
+PASS status MAN colors survive large zoom
+PASS status large AUTO colors
+18 simulator integration checks passed
+
+=== identity-v0.1.3-arm64.log ===
+-- /home/ubuntu/cardputer-zero-terminal/src/config/lv_conf.h
+-- Using configuration: /home/ubuntu/cardputer-zero-terminal/src/config/lv_conf.h
+-- Enabling the building of ThorVG internal
+-- Configuring CM0/aarch64 Linux build
+-- Using CM0 SDK root: /home/ubuntu/cardputer-zero-terminal/.cache/sdk_bsp-src
+-- Using CM0 dependency root: /home/ubuntu/cardputer-zero-terminal/.cache/sdk_bsp-src
+-- Found multiarch include: /home/ubuntu/cardputer-zero-terminal/.cache/sdk_bsp-src/usr/include/aarch64-linux-gnu
+-- Missing fmt in BSP sysroot, fetching from GitHub because CM0_ALLOW_FETCH_DEPS=ON
+-- Version: 10.1.0
+-- Build type:
+-- Configuring done (0.3s)
+-- Generating done (0.2s)
+-- Build files have been written to: /home/ubuntu/cardputer-zero-terminal/build/cp0-cross
+[0/2] Re-checking globbed directories...
+[1/38] Building CXX object CMakeFiles/zrterm_platform.dir/Release/src/platform/terminal_keymap.cpp.o
+[2/38] Building CXX object CMakeFiles/zrterm_model.dir/Release/src/model/base_model.cpp.o
+[3/38] Building CXX object CMakeFiles/zrterm_platform.dir/Release/src/platform/linux_input.cpp.o
+[4/38] Building CXX object CMakeFiles/zrterm_platform.dir/Release/src/platform/screenshot_service.cpp.o
+/home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.cpp: In function ‘platform::screenshot::CaptureResult platform::screenshot::capture_active_screen()’:
+/home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.cpp:60:59: warning: ‘.png’ directive output may be truncated writing 4 bytes into a region of size between 0 and 20 [-Wformat-truncation=]
+   60 |                   "template_%04d%02d%02d_%02d%02d%02d_%03d.png",
+      |                                                           ^~~~
+In file included from /usr/aarch64-linux-gnu/include/stdio.h:980,
+                 from /usr/aarch64-linux-gnu/include/c++/13/cstdio:42,
+                 from /usr/aarch64-linux-gnu/include/c++/13/ext/string_conversions.h:45,
+                 from /usr/aarch64-linux-gnu/include/c++/13/bits/basic_string.h:4109,
+                 from /usr/aarch64-linux-gnu/include/c++/13/string:54,
+                 from /home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.h:9,
+                 from /home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.cpp:7:
+In function ‘int snprintf(char*, size_t, const char*, ...)’,
+    inlined from ‘std::string platform::screenshot::{anonymous}::timestamp_filename()’ at /home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.cpp:58:18,
+    inlined from ‘platform::screenshot::CaptureResult platform::screenshot::capture_active_screen()’ at /home/ubuntu/cardputer-zero-terminal/src/platform/screenshot_service.cpp:156:53:
+/usr/aarch64-linux-gnu/include/bits/stdio2.h:54:35: note: ‘__builtin___snprintf_chk’ output between 33 and 86 bytes into a destination of size 48
+   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |          ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   55 |                                    __glibc_objsize (__s), __fmt,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   56 |                                    __va_arg_pack ());
+      |                                    ~~~~~~~~~~~~~~~~~
+[5/38] Building CXX object CMakeFiles/zrterm_platform.dir/Release/src/platform/device_status.cpp.o
+[6/38] Building CXX object CMakeFiles/zrterm_model.dir/Release/src/model/terminal_model.cpp.o
+[7/38] Building CXX object CMakeFiles/zrterm_model.dir/Release/src/model/terminal_viewport.cpp.o
+[8/38] Linking CXX static library Release/libzrterm_model.a
+[9/38] Building CXX object CMakeFiles/zrterm_reactive.dir/Release/src/reactive/bindings.cpp.o
+[10/38] Building CXX object CMakeFiles/zrterm_reactive.dir/Release/src/reactive/subjects.cpp.o
+[11/38] Linking CXX static library Release/libzrterm_reactive.a
+[12/38] Building CXX object CMakeFiles/zrterm_platform.dir/Release/src/platform/pty_session.cpp.o
+[13/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/theme.cpp.o
+[14/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/screens/apple_screen.cpp.o
+[15/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/screens/base_screen.cpp.o
+[16/38] Building CXX object CMakeFiles/zrterm_platform.dir/Release/src/platform/terminal_input.cpp.o
+[17/38] Linking CXX static library Release/libzrterm_platform.a
+[18/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/screens/butter_screen.cpp.o
+[19/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/widgets/bitmap_font.cpp.o
+[20/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/widgets/help_popup.cpp.o
+[21/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/screens/terminal_screen.cpp.o
+[22/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/widgets/icon_button.cpp.o
+[23/38] Building CXX object CMakeFiles/zrterm_viewmodel.dir/Release/src/viewmodel/base_viewmodel.cpp.o
+[24/38] Building CXX object CMakeFiles/zrterm_viewmodel.dir/Release/src/viewmodel/terminal_viewmodel.cpp.o
+[25/38] Linking CXX static library Release/libzrterm_viewmodel.a
+[26/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/widgets/navbar.cpp.o
+[27/38] Building CXX object CMakeFiles/zrterm_core.dir/Release/src/app/desktop_simulator_frame.cpp.o
+[28/38] Building CXX object CMakeFiles/zrterm_core.dir/Release/src/app/desktop_virtual_keypad.cpp.o
+[29/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/widgets/titlebar.cpp.o
+[30/38] Building CXX object CMakeFiles/zrterm.dir/Release/src/main.cpp.o
+[31/38] Building CXX object CMakeFiles/zrterm_view.dir/Release/src/view/widgets/toast.cpp.o
+[32/38] Linking CXX static library Release/libzrterm_view.a
+[33/38] Building CXX object CMakeFiles/zrterm_core.dir/Release/src/app/screen_namager.cpp.o
+[34/38] Building CXX object CMakeFiles/zrterm_core.dir/Release/src/app/application_config.cpp.o
+[35/38] Building CXX object CMakeFiles/zrterm_core.dir/Release/src/app/app.cpp.o
+[36/38] Building CXX object CMakeFiles/zrterm_core.dir/Release/src/app/asset_manager.cpp.o
+[37/38] Linking CXX static library Release/libzrterm_core.a
+[38/38] Linking CXX executable Release/zrterm
+
+=== identity-v0.1.3-package.log ===
+CPack: Create package using DEB
+CPack: Install projects
+CPack: - Install project: zrterm [Release]
+CPack: Create package
+CPack: - package: /home/ubuntu/cardputer-zero-terminal/dist/ZRTerm_0.1.3_rev1_arm64.deb generated.
+-- app-builder/package validation passed
+
+=== identity-v0.1.3-migration.log ===
+test_01_control_identity (__main__.PackageIdentity.test_01_control_identity) ... ok
+test_02_legacy_replacement_not_alias (__main__.PackageIdentity.test_02_legacy_replacement_not_alias) ... ok
+test_03_dependencies_preserved (__main__.PackageIdentity.test_03_dependencies_preserved) ... ok
+test_04_only_new_executable (__main__.PackageIdentity.test_04_only_new_executable) ... ok
+test_05_real_aarch64_elf (__main__.PackageIdentity.test_05_real_aarch64_elf) ... ok
+test_06_embedded_help_identity (__main__.PackageIdentity.test_06_embedded_help_identity) ... ok
+test_07_config_and_conffiles (__main__.PackageIdentity.test_07_config_and_conffiles) ... ok
+test_08_runtime_assets_and_fonts (__main__.PackageIdentity.test_08_runtime_assets_and_fonts) ... ok
+test_09_documentation_layout (__main__.PackageIdentity.test_09_documentation_layout) ... ok
+test_10_applaunch_desktop (__main__.PackageIdentity.test_10_applaunch_desktop) ... ok
+test_11_icon_matches_repository (__main__.PackageIdentity.test_11_icon_matches_repository) ... ok
+test_12_no_legacy_active_paths (__main__.PackageIdentity.test_12_no_legacy_active_paths) ... ok
+test_13_no_service_or_maintainer_scripts (__main__.PackageIdentity.test_13_no_service_or_maintainer_scripts) ... ok
+test_14_previous_archive_transition (__main__.PackageIdentity.test_14_previous_archive_transition) ... ok
+test_15_isolated_dpkg_migration (__main__.PackageIdentity.test_15_isolated_dpkg_migration) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.487s
+
+OK
+Migration test opted in: fakeroot and temporary dpkg root only; see test result above.
+Host dpkg database was not modified; no ARM execution or purge was performed.

@@ -1,8 +1,8 @@
 {
   "app_name": "ZRTerm",
-  "package_name": "cardputer-zero-terminal",
-  "bin_name": "cardputer-zero-terminal",
-  "version": "0.1.2",
+  "package_name": "zrterm",
+  "bin_name": "zrterm",
+  "version": "0.1.3",
   "description": "80x25 virtual terminal with 50x15 and 40x12 cursor-following viewports",
   "store": {
     "summary": "80x25 terminal with cursor-following 50x15 and 40x12 viewports",

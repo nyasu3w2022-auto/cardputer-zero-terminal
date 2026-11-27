@@ -50,8 +50,8 @@ struct Options {
     std::vector<std::string> command;
 };
 void help() {
-    std::cout << "ZRTerm 0.1.2\n"
-        "Usage: cardputer-zero-terminal [options] [-- command [args...]]\n"
+    std::cout << "ZRTerm 0.1.3\n"
+        "Usage: zrterm [options] [-- command [args...]]\n"
         "  --input PATH       Explicit evdev keyboard (auto-detect by default)\n"
         "  --no-grab          Do not exclusively grab keyboard (media keys may leak)\n"
         "  --large            Start in 40x12 mode (default: 50x15)\n"
@@ -125,7 +125,7 @@ int Application::run(int argc, char** argv) {
     std::string error;
     if (!parse(argc,argv,options,error)) { std::cerr << error << '\n'; help(); return 2; }
     if (options.help) { help(); return 0; }
-    logger::Logger::init(); logger::Logger::set_tag("cp0-terminal");
+    logger::Logger::init(); logger::Logger::set_tag("zrterm");
     lv_init(); stop_requested = 0;
     std::signal(SIGINT,stop_signal); std::signal(SIGTERM,stop_signal); std::signal(SIGHUP,stop_signal);
     AssetManager assets;

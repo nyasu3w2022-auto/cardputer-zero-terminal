@@ -1,8 +1,8 @@
-# ZRTerm — Cardputer Zero Terminal
+# ZRTerm
 
 Cardputer Zero 向けのネイティブ Linux / LVGL ターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template) をベースに、libvterm と実際の PTY を使用しています。仮想画面と子プロセスの端末サイズは常に **80列×25行**。液晶にはカーソル近傍の **50列×15行**、または **40列×12行**を表示します。
 
-v0.1.2ではランチャー表示名を **ZRTerm** に短縮し、黒地に白い `>_` の専用アイコンを使用します。最下段のステータスラインはAUTOが青系、MANがオレンジ系です。[今回のテスト結果](docs/testing-ui-ja.md) を参照してください。v0.1.1のSym入力修正はユーザーによる実機確認済みです。今回のUI・ランチャー変更は開発側のLinuxシミュレータとARM64ビルドで検証しており、実機確認とは区別します。[設計](docs/design-ja.md)、[Sym修正の詳細](docs/sym-input-ja.md)、[初期版のテスト結果](docs/testing-ja.md) も同梱しています。
+v0.1.3では表示名 **ZRTerm** に加え、実行名・パッケージ名・設定とアセットの識別名も **zrterm** に統一しました。アイコンは大きな仮想画面、水色の小さな表示窓、移動矢印で「部分表示してスクロールする」特徴を表します。[名前の整理と検証結果](docs/identity-ja.md) を参照してください。最下段のAUTO/MAN色とSym修正は維持しています。v0.1.1のSym修正はユーザーによる実機確認済みですが、今回の改名・アイコン変更はこちらでは実機未確認です。
 
 ![ZRTermのランチャーアイコン](assets/images/zrterm.png)
 
@@ -43,21 +43,21 @@ C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType�
 sudo apt install build-essential ninja-build libpng-dev libjpeg-dev \
   libfmt-dev libsdl2-dev libfreetype-dev zlib1g-dev
 # UbuntuなどのCMakeが古い場合は、別途3.31以上を用意してください。
-cmake --preset linux-x86-64 -DBUILD_TESTING=ON
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm -DAPP_CONFIG_FILE=
 cmake --build --preset linux-x86-64-dbg -j 6
 ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
-./build/linux-x86-64/Debug/cardputer-zero-terminal
+./build/linux-x86-64/Debug/zrterm
 ```
 
 SDLシミュレータでは **右AltをFnとして押しながら**操作します。画面上の仮想FnキーをクリックしてからQなどをクリックする方法も使えます。通常の入力はSDLのUTF-8テキスト入力を使います。macOS/Windowsのテンプレート用プリセットは残していますが、このPTY/evdev実装の対応対象はLinuxです。
 
 ```sh
 # ANSIデモ（子シェルを起動しない）
-./build/linux-x86-64/Debug/cardputer-zero-terminal --demo
+./build/linux-x86-64/Debug/zrterm --demo
 # 指定コマンドを起動
-./build/linux-x86-64/Debug/cardputer-zero-terminal -- /bin/sh -lc 'stty size; exec /bin/sh'
+./build/linux-x86-64/Debug/zrterm -- /bin/sh -lc 'stty size; exec /bin/sh'
 # ネイティブ320×170フレームを保存
-./build/linux-x86-64/Debug/cardputer-zero-terminal --demo \
+./build/linux-x86-64/Debug/zrterm --demo \
   --capture /tmp/terminal.png --state-file /tmp/terminal.json
 ```
 
@@ -65,28 +65,28 @@ SDLシミュレータでは **右AltをFnとして押しながら**操作しま�
 
 ```sh
 sudo apt install crossbuild-essential-arm64 dpkg-dev
-cmake --preset cp0-cross
+cmake --preset cp0-cross -DAPP_NAME=zrterm -DAPP_CONFIG_FILE=/etc/zrterm.conf
 cmake --build --preset cp0-cross-rel -j 6
 cpack --preset cp0-cross-deb
 # または cmake --workflow --preset cp0-cross-package
 ```
 
-初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/ZRTerm_0.1.2_rev1_arm64.deb` です。以前のビルドディレクトリを再利用する場合、`cmake --preset cp0-cross -DAPP_DISPLAY_NAME=ZRTerm` でキャッシュ済みの表示名も更新してください。
+初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/ZRTerm_0.1.3_rev1_arm64.deb` です。上の `-DAPP_NAME` と `-DAPP_CONFIG_FILE` は旧ビルドキャッシュを再利用する場合にも新しい識別名を使うための指定です。表示名が古いキャッシュでは `-DAPP_DISPLAY_NAME=ZRTerm` も指定してください。
 
 実機へファイルを転送し、実機上でインストールします。この開発作業では実機への転送・インストールは行っていません。
 
 ```sh
-sudo apt install ./ZRTerm_0.1.2_rev1_arm64.deb
-cardputer-zero-terminal
+sudo apt install ./ZRTerm_0.1.3_rev1_arm64.deb
+zrterm
 # 自動検出で内部キーボードを発見できない場合
-cardputer-zero-terminal --input /dev/input/eventN
+zrterm --input /dev/input/eventN
 # 起動時に大きい文字を選択
-cardputer-zero-terminal --large
+zrterm --large
 ```
 
 標準では `/dev/fb0` を使用します。fbdevを使用中の他のアプリを終了してから起動してください。APPLaunch用エントリも同梱します。DRMは `-DAPP_USE_DRM=ON` で別途ビルドするオプションで、リリースパッケージはfbdev版です。
 
-ランチャーには `Name=ZRTerm` と `Icon=share/images/zrterm.png` を指定します。実際の画像は `/usr/share/APPLaunch/share/images/zrterm.png` にインストールします。表示名だけの変更なのでDebianパッケージ名、実行コマンド、設定・フォントのパスは従来の `cardputer-zero-terminal` を維持し、既存インストールを更新します。
+ランチャーには `Name=ZRTerm`、`Exec=/usr/bin/zrterm`、`Icon=share/images/zrterm.png` を指定します。実際の画像は `/usr/share/APPLaunch/share/images/zrterm.png`、フォント等は `/usr/share/zrterm/` にインストールします。旧版からの移行はパッケージのConflicts/Replacesで扱い、二重のランチャーエントリを残しません。旧名の実行コマンドや互換リンクは作成しません。旧予約設定は削除せず、新アプリからも参照しません。
 
 キーボードは標準で `EVIOCGRAB` による排他的入力です。Fn操作が音量・輝度操作として他プロセスにも届くことを防ぐため、grab失敗時は起動を中止します。`--no-grab` は明示的な診断用縮退モードであり、他プロセスへのキー漏れを防げません。内部キーボードの自動検出はCardputer/TCA8418らしい機器に限定し、無関係な入力機器を勝手にgrabしません。
 
@@ -100,7 +100,7 @@ cardputer-zero-terminal --large
 
 `src/model/terminal_model.*` がlibvtermの80×25モデル、`terminal_viewport.*` が追従・表示位置、`src/platform/pty_session.*` が実PTY、`terminal_input.*` / `terminal_keymap.*` がevdev入力を担当します。ViewModelがローカル操作と子プロセス入力を分離し、`src/view/screens/terminal_screen.*` が320×170のピクセルをLVGLへ描画します。テンプレートのデモ用クラスは残していますが、端末のライフサイクルからは使用しません。
 
-`/etc/cardputer-zero-terminal.conf` はテンプレート互換の予約ファイルで、今回の端末アプリは読み込みません。設定は起動引数で指定してください。
+`/etc/zrterm.conf` はテンプレート互換の予約ファイルで、今回の端末アプリは読み込みません。設定は起動引数で指定してください。
 
 `app-builder.json` の識別情報はこのパッケージに合わせています。`store` は未公開の草案で、`share_code` は未割り当ての空文字です。ローカルの構造検証が成功してもストア提出可能とは限りません。今回の公開先はユーザー所有の**非公開GitHubリポジトリ**だけで、ストア公開は行っていません。
 
@@ -108,11 +108,11 @@ cardputer-zero-terminal --large
 
 アプリはMIT。テンプレートの著作権表示を維持しています。libvtermはMIT、端末用X11ビットマップフォントはpublic domainです。詳細は [third_party/README.md](third_party/README.md) と同梱ライセンスを参照してください。
 
-`assets/images/zrterm.png` はこのアプリ向けにAI生成した黒地・白いターミナル記号を256×256へ縮小した新規アイコンです。テンプレートのHello World画像ではありません。
+`assets/images/zrterm.png` はこのアプリ向けにAI生成した、仮想画面の一部分を表示して移動することを表す256×256アイコンです。テンプレートのHello World画像ではありません。リポジトリURLと過去の検証記録は改名せず履歴として保存します。
 
 ## English summary
 
-ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. The PTY and libvterm remain fixed at 80×25; a cursor-following viewport shows 50×15 with a 6×10 bitmap font, or 40×12 with an 8×13 font. AUTO status is blue; MAN status is amber. Fn+Q toggles follow, Fn+WASD pans and disables follow, Fn+I/U selects large/compact, Fn+FZXC sends terminal arrows, and Fn+Esc exits. Ctrl+C remains terminal input. Desktop simulation uses Right Alt as Fn. The v0.1.1 Sym fix was confirmed on hardware by the user; v0.1.2 UI/launcher changes still require hardware validation. Run with ordinary-user display/input permissions rather than starting an unintended root shell.
+ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Its command and Debian package name are now zrterm. The icon shows a small movable viewport within a larger virtual text screen. The PTY remains fixed at 80×25 with 50×15 or 40×12 cursor-following viewports. AUTO status is blue; MAN is amber. Fn+Q toggles follow, Fn+WASD pans, Fn+I/U selects large/compact, Fn+FZXC sends terminal arrows, and Fn+Esc exits. Ctrl+C remains terminal input. The user confirmed the v0.1.1 Sym fix on hardware; the new identity/icon still requires hardware confirmation. The repository URL and historical evidence are deliberately unchanged. Run with ordinary-user display/input permissions rather than starting an unintended root shell.
 
 ## SDL/PTY integration tests
 

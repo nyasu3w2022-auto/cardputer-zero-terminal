@@ -33,7 +33,7 @@ install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/config/cardputer-zero-terminal.conf"
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/config/zrterm.conf"
     DESTINATION "/etc"
 )
 
@@ -101,6 +101,11 @@ set(CPACK_DEBIAN_PACKAGE_NAME "${PROJECT_NAME}")
 set(CPACK_DEBIAN_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_DEBIAN_PACKAGE_RELEASE "${APP_DEBIAN_REVISION}")
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "${APP_DEBIAN_ARCHITECTURE}")
+# This is a rename, not an alias: remove every released legacy package instead
+# of leaving a second executable/launcher installed. Normal removal preserves
+# its conffile and user state; do not purge or provide the legacy identity.
+set(CPACK_DEBIAN_PACKAGE_CONFLICTS "cardputer-zero-terminal")
+set(CPACK_DEBIAN_PACKAGE_REPLACES "cardputer-zero-terminal")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${APP_MAINTAINER}")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
 set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")

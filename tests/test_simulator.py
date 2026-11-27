@@ -14,7 +14,7 @@ import time
 from PIL import Image
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--binary', default='build/linux-x86-64/Debug/cardputer-zero-terminal')
+parser.add_argument('--binary', default='build/linux-x86-64/Debug/zrterm')
 parser.add_argument('--output', default='build/simulator-tests')
 parser.add_argument('--only', default='', help='Run checks whose name contains this text')
 args = parser.parse_args()
