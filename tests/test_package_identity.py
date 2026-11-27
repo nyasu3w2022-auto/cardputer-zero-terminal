@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
-"""ZRTerm Debian identity checks; no host installation, purge, or ARM execution.
+"""ZRTerm Debian identity checks; read-only archive inspection only.
 
 Usage:
-    python3 tests/test_package_identity.py --package dist/ZRTerm_0.1.3_rev1_arm64.deb
-    python3 tests/test_package_identity.py --package NEW_DEB --previous-package OLD_DEB
-    python3 tests/test_package_identity.py --package NEW_DEB --previous-package OLD_DEB --run-migration
+    python3 tests/test_package_identity.py --package dist/ZRTerm_VERSION_rev1_arm64.deb
 
 Requires only Python's standard library plus existing dpkg-deb and readelf.
-All archive extraction happens in a TemporaryDirectory. --previous-package adds
-an archive transition check. --run-migration additionally requires existing
-fakeroot, dpkg and dpkg-query and installs both archives ONLY in that temporary
-root after rejecting maintainer scripts and triggers. No sudo, host installation,
-purge or ARM execution is performed; the old conffile is deliberately preserved.
-The expected upstream version comes from app-builder.json; the Debian revision
-comes from the APP_DEBIAN_REVISION default in cmake/cm0-package.cmake.
+All archive extraction happens in a TemporaryDirectory. No package installation
+or ARM execution is performed. The expected upstream version comes from
+app-builder.json; the Debian revision comes from the APP_DEBIAN_REVISION default
+in cmake/cm0-package.cmake.
 """
 
 import argparse
@@ -30,7 +25,6 @@ import unittest
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 PACKAGE_NAME = "zrterm"
-LEGACY_NAME = "cardputer-zero-terminal"
 MAINTAINER_SCRIPTS = ("preinst", "postinst", "prerm", "postrm", "config")
 REQUIRED_DEPENDS = {
     "ncurses-term", "libc6 (>= 2.38)", "libstdc++6 (>= 13.2)",
@@ -65,12 +59,6 @@ def relationships(value):
     return {item.strip() for item in value.split(",") if item.strip()}
 
 
-def legacy_relationship(value):
-    # Also catch architecture qualifiers, version constraints and alternatives.
-    return re.search(r"(?<![a-z0-9+.-])" + re.escape(LEGACY_NAME)
-                     + r"(?![a-z0-9+.-])", value) is not None
-
-
 def extract(package, destination):
     destination.mkdir(parents=True, exist_ok=True)
     payload = destination / "payload"
@@ -82,8 +70,6 @@ def extract(package, destination):
 
 class PackageIdentity(unittest.TestCase):
     package = None
-    previous_package = None
-    run_migration = False
 
     @classmethod
     def setUpClass(cls):
@@ -98,18 +84,14 @@ class PackageIdentity(unittest.TestCase):
             raise RuntimeError("Cannot read APP_DEBIAN_REVISION default")
         cls.expected_version = cls.upstream_version + "-" + revision.group(1)
         cls.fields = control_fields(cls.package)
-        cls.payload, cls.control = extract(cls.package, cls.sandbox / "new")
+        cls.payload, cls.control = extract(cls.package, cls.sandbox / "archive")
         cls.binary = cls.payload / "usr/bin/zrterm"
         cls.data = cls.payload / "usr/share/zrterm"
         cls.documents = cls.payload / "usr/share/doc/zrterm"
         cls.desktop = cls.payload / "usr/share/APPLaunch/applications/zrterm.desktop"
-        if cls.previous_package:
-            cls.previous_fields = control_fields(cls.previous_package)
-            cls.previous_payload, cls.previous_control = extract(
-                cls.previous_package, cls.sandbox / "previous")
 
     def require_regular_file(self, path):
-        self.assertFalse(path.is_symlink(), f"Unexpected alias/symlink: {path}")
+        self.assertFalse(path.is_symlink(), f"Unexpected symlink: {path}")
         self.assertTrue(path.is_file(), f"Missing regular file: {path}")
         self.assertGreater(path.stat().st_size, 0, f"Empty file: {path}")
 
@@ -121,12 +103,11 @@ class PackageIdentity(unittest.TestCase):
         self.assertEqual(self.fields.get("Version"), self.expected_version)
         self.assertEqual(self.fields.get("Architecture"), "arm64")
 
-    def test_02_legacy_replacement_not_alias(self):
-        # Unversioned relationships cover ALL released legacy versions.
-        for field in ("Conflicts", "Replaces"):
-            self.assertIn(LEGACY_NAME, relationships(self.fields.get(field, "")), field)
-        self.assertFalse(legacy_relationship(self.fields.get("Provides", "")),
-                         "The legacy package identity must not be provided")
+    def test_02_no_conflicts_replaces_or_provides(self):
+        for field in ("Conflicts", "Replaces", "Provides"):
+            with self.subTest(field=field):
+                self.assertFalse(self.fields.get(field, "").strip(),
+                                 f"Unexpected nonempty {field} field")
 
     def test_03_dependencies_preserved(self):
         self.assertTrue(REQUIRED_DEPENDS <= relationships(self.fields.get("Depends", "")),
@@ -134,7 +115,7 @@ class PackageIdentity(unittest.TestCase):
         self.assertEqual(self.fields.get("Section"), "utils")
         self.assertEqual(self.fields.get("Priority"), "optional")
 
-    def test_04_only_new_executable(self):
+    def test_04_canonical_executable(self):
         self.require_regular_file(self.binary)
         self.assertTrue(self.binary.stat().st_mode & 0o111, "Binary is not executable")
         self.assertEqual({path.name for path in self.binary.parent.iterdir()}, {PACKAGE_NAME})
@@ -152,10 +133,6 @@ class PackageIdentity(unittest.TestCase):
         contents = self.binary.read_bytes()
         self.assertIn(f"ZRTerm {self.upstream_version}\n".encode(), contents)
         self.assertIn(b"Usage: zrterm [options]", contents)
-        self.assertNotIn(f"Usage: {LEGACY_NAME}".encode(), contents)
-        for legacy_path in (f"/usr/bin/{LEGACY_NAME}", f"/etc/{LEGACY_NAME}.conf",
-                            f"/usr/share/{LEGACY_NAME}"):
-            self.assertNotIn(legacy_path.encode(), contents)
 
     def test_07_config_and_conffiles(self):
         installed = self.payload / "etc/zrterm.conf"
@@ -179,14 +156,14 @@ class PackageIdentity(unittest.TestCase):
             self.require_regular_file(self.data / "fonts" / font)
 
     def test_09_documentation_layout(self):
+        identity_log = f"docs/test-logs/identity-v{self.upstream_version}.log"
         for filename in ("README.md", "copyright", "libvterm-license.txt",
                          "third-party-assets-license.txt", "third_party/README.md",
-                         "docs/release-notes-ja.md", "docs/identity-ja.md",
-                         "docs/test-logs/identity-v0.1.3.log"):
+                         "docs/release-notes-ja.md", "docs/identity-ja.md", identity_log):
             with self.subTest(document=filename):
                 self.require_regular_file(self.documents / filename)
         for filename in ("README.md", "docs/release-notes-ja.md", "docs/identity-ja.md",
-                         "docs/test-logs/identity-v0.1.3.log"):
+                         identity_log):
             with self.subTest(document_content=filename):
                 self.assertEqual((self.documents / filename).read_bytes(),
                                  (REPOSITORY / filename).read_bytes())
@@ -204,7 +181,6 @@ class PackageIdentity(unittest.TestCase):
         self.assertEqual(entry["Exec"], "/usr/bin/zrterm")
         self.assertEqual(entry["Icon"], "share/images/zrterm.png")
         self.assertEqual(entry["Terminal"], "false")
-        self.assertNotIn(LEGACY_NAME, self.desktop.read_text())
 
     def test_11_icon_matches_repository(self):
         source = REPOSITORY / "assets/images/zrterm.png"
@@ -216,15 +192,25 @@ class PackageIdentity(unittest.TestCase):
                 self.require_regular_file(target)
                 self.assertEqual(target.read_bytes(), source.read_bytes())
 
-    def test_12_no_legacy_active_paths(self):
-        # Repository URLs and historical release notes may legitimately retain
-        # the old name; reject installed path names, not arbitrary document text.
-        for path in self.payload.rglob("*"):
-            relative = path.relative_to(self.payload)
-            with self.subTest(path=str(relative)):
-                self.assertFalse(any(LEGACY_NAME in part for part in relative.parts))
-                if path.is_symlink():
-                    self.assertNotIn(LEGACY_NAME, os.readlink(path))
+    def test_12_canonical_namespace_layout(self):
+        expected_directories = {
+            ".": {"etc", "usr"},
+            "usr": {"bin", "share"},
+            "usr/share": {"APPLaunch", "doc", PACKAGE_NAME},
+            "usr/share/doc": {PACKAGE_NAME},
+            "usr/share/zrterm": {"audio", "fonts", "images"},
+            "usr/share/APPLaunch": {"applications", "share"},
+            "usr/share/APPLaunch/share": {"images"},
+        }
+        for relative, children in expected_directories.items():
+            directory = self.payload / relative
+            with self.subTest(directory=relative):
+                self.assertTrue(directory.is_dir(), f"Missing directory: {relative}")
+                self.assertFalse(directory.is_symlink(), f"Unexpected symlink: {relative}")
+                self.assertEqual({path.name for path in directory.iterdir()}, children)
+                for child in directory.iterdir():
+                    self.assertTrue(child.is_dir(), f"Expected directory: {child}")
+                    self.assertFalse(child.is_symlink(), f"Unexpected symlink: {child}")
 
     def test_13_no_service_or_maintainer_scripts(self):
         self.assertFalse(self.manifest["store"]["permissions"]["background_service"])
@@ -233,114 +219,19 @@ class PackageIdentity(unittest.TestCase):
             self.assertFalse((self.control / script).exists(), f"Unexpected maintainer script: {script}")
         self.assertFalse((self.control / "triggers").exists(), "Unexpected package triggers")
 
-    def test_14_previous_archive_transition(self):
-        if self.previous_package is None:
-            self.skipTest("--previous-package not supplied; no migration/install is ever performed")
-        self.assertEqual(self.previous_fields.get("Package"), LEGACY_NAME)
-        self.assertEqual(self.previous_fields.get("Architecture"), "arm64")
-        previous_conffiles = (self.previous_control / "conffiles").read_text().splitlines()
-        self.assertIn(f"/etc/{LEGACY_NAME}.conf", previous_conffiles)
-        for relative in (f"usr/bin/{LEGACY_NAME}",
-                         f"usr/share/APPLaunch/applications/{LEGACY_NAME}.desktop",
-                         f"etc/{LEGACY_NAME}.conf"):
-            self.require_regular_file(self.previous_payload / relative)
-            self.assertFalse((self.payload / relative).exists(), f"Legacy path shipped: {relative}")
-        for path in self.previous_payload.rglob("*"):
-            relative = path.relative_to(self.previous_payload)
-            if LEGACY_NAME in str(relative):
-                self.assertFalse((self.payload / relative).exists(), f"Legacy payload overlap: {relative}")
-        # Both versions own this shared icon; Replaces explicitly covers it.
-        shared_icon = Path("usr/share/APPLaunch/share/images/zrterm.png")
-        self.require_regular_file(self.previous_payload / shared_icon)
-        self.require_regular_file(self.payload / shared_icon)
-        self.assertIn(LEGACY_NAME, relationships(self.fields.get("Replaces", "")))
-
-    def test_15_isolated_dpkg_migration(self):
-        if not self.run_migration:
-            self.skipTest("--run-migration not supplied; archive inspection only")
-        self.assertIsNotNone(self.previous_package)
-        self.assertEqual(self.fields.get("Package"), PACKAGE_NAME)
-        self.assertEqual(self.previous_fields.get("Package"), LEGACY_NAME)
-        for field in ("Conflicts", "Replaces"):
-            self.assertIn(LEGACY_NAME, relationships(self.fields.get(field, "")))
-        # Never execute package-provided code, even inside an isolated root.
-        for directory in (self.control, self.previous_control):
-            for script in (*MAINTAINER_SCRIPTS, "triggers"):
-                self.assertFalse((directory / script).exists(),
-                                 f"Migration refused: package contains {directory / script}")
-        root = self.sandbox / "migration-root"
-        root.mkdir()
-        self.assertEqual(root.resolve().parent, self.sandbox.resolve())
-        database = root / "var/lib/dpkg"
-        database.mkdir(parents=True)
-        (database / "status").write_text("")
-        state = self.sandbox / "fakeroot.state"
-        # --root isolates the install/database, but dpkg still reads host config.
-        # Override container path-exclude rules (notably /usr/share/doc/*) only
-        # for this invocation so the complete archive is tested in our temp root.
-        options = (
-            "dpkg", f"--root={root}", f"--admindir={database}",
-            f"--log={root / 'dpkg.log'}", "--force-depends", "--force-architecture",
-            "--path-include=/*", "--no-triggers", "--install",
-        )
-        command("fakeroot", "-s", state, "--", *options, self.previous_package)
-        legacy_config = root / f"etc/{LEGACY_NAME}.conf"
-        self.require_regular_file(root / f"usr/bin/{LEGACY_NAME}")
-        self.require_regular_file(root / f"usr/share/APPLaunch/applications/{LEGACY_NAME}.desktop")
-        self.require_regular_file(legacy_config)
-        # Prove that customized historical state survives without becoming the
-        # active zrterm configuration; do not remove or purge it.
-        preserved = legacy_config.read_bytes() + b"\n# Historical config: preserve, do not import.\n"
-        legacy_config.write_bytes(preserved)
-        command("fakeroot", "-i", state, "-s", state, "--", *options, self.package)
-        for relative in (f"usr/bin/{LEGACY_NAME}",
-                         f"usr/share/APPLaunch/applications/{LEGACY_NAME}.desktop",
-                         f"usr/share/{LEGACY_NAME}", f"usr/share/doc/{LEGACY_NAME}"):
-            self.assertFalse((root / relative).exists(), f"Legacy active path remains: {relative}")
-        self.assertEqual(legacy_config.read_bytes(), preserved)
-        for relative in ("usr/bin/zrterm", "etc/zrterm.conf",
-                         "usr/share/APPLaunch/applications/zrterm.desktop",
-                         "usr/share/APPLaunch/share/images/zrterm.png",
-                         "usr/share/zrterm/fonts/6x10.bdf", "usr/share/doc/zrterm/README.md"):
-            self.assertEqual((root / relative).read_bytes(), (self.payload / relative).read_bytes())
-        self.assertEqual(command("dpkg-query", f"--admindir={database}", "-W",
-                                 "-f=${Status}", PACKAGE_NAME).strip(), "install ok installed")
-        # dpkg's automatic conflict removal need not change the desired selection
-        # from install to deinstall. Verify actual lifecycle state, not apt intent.
-        self.assertEqual(command("dpkg-query", f"--admindir={database}", "-W",
-                                 "-f=${db:Status-Status}", LEGACY_NAME).strip(), "config-files")
-        self.assertEqual({path.name for path in (root / "usr/bin").iterdir()}, {PACKAGE_NAME})
-        self.assertEqual({path.name for path in (root / "usr/share/APPLaunch/applications").iterdir()},
-                         {"zrterm.desktop"})
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--package", type=Path, required=True, help="New ARM64 Debian package to inspect")
-    parser.add_argument("--previous-package", type=Path, help="Legacy Debian archive to compare (read-only unless --run-migration)")
-    parser.add_argument("--run-migration", action="store_true",
-                        help="Opt in to fakeroot dpkg migration in a temporary root; requires --previous-package")
+    parser.add_argument("--package", type=Path, required=True, help="ARM64 Debian package to inspect")
     args = parser.parse_args()
-    if args.run_migration and args.previous_package is None:
-        parser.error("--run-migration requires --previous-package")
-    tools = ("dpkg-deb", "readelf")
-    if args.run_migration:
-        tools += ("fakeroot", "dpkg", "dpkg-query")
-    for tool in tools:
+    for tool in ("dpkg-deb", "readelf"):
         if shutil.which(tool) is None:
             parser.error(f"Required existing tool not found: {tool}; no dependencies will be installed")
-    for name, path in (("package", args.package), ("previous-package", args.previous_package)):
-        if path is not None and not path.is_file():
-            parser.error(f"--{name} is not an existing file: {path}")
+    if not args.package.is_file():
+        parser.error(f"--package is not an existing file: {args.package}")
     PackageIdentity.package = args.package.resolve()
-    PackageIdentity.previous_package = args.previous_package.resolve() if args.previous_package else None
-    PackageIdentity.run_migration = args.run_migration
     result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(PackageIdentity))
-    if args.run_migration:
-        print("Migration test opted in: fakeroot and temporary dpkg root only; see test result above.")
-    else:
-        print("Read-only archive inspection only; dpkg/apt migration was NOT performed.")
-    print("Host dpkg database was not modified; no ARM execution or purge was performed.")
+    print("Read-only archive inspection only; no package installation or ARM execution was performed.")
     return 0 if result.wasSuccessful() else 1
 
 

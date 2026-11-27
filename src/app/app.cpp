@@ -50,7 +50,7 @@ struct Options {
     std::vector<std::string> command;
 };
 void help() {
-    std::cout << "ZRTerm 0.1.3\n"
+    std::cout << "ZRTerm 0.1.4\n"
         "Usage: zrterm [options] [-- command [args...]]\n"
         "  --input PATH       Explicit evdev keyboard (auto-detect by default)\n"
         "  --no-grab          Do not exclusively grab keyboard (media keys may leak)\n"

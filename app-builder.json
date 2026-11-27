@@ -2,17 +2,27 @@
   "app_name": "ZRTerm",
   "package_name": "zrterm",
   "bin_name": "zrterm",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "80x25 virtual terminal with 50x15 and 40x12 cursor-following viewports",
   "store": {
     "summary": "80x25 terminal with cursor-following 50x15 and 40x12 viewports",
     "description": "Native Linux terminal with an exclusive internal-keyboard input path. This listing is a draft: no share code has been assigned and no AppStore publication has been requested. Child commands can access the network under the launching user's permissions.",
-    "categories": ["System Tools", "Development"],
-    "screenshots": ["screenshot/terminal-50x15.png", "screenshot/terminal-50x15-man.png", "screenshot/terminal-40x12.png"],
+    "categories": [
+      "System Tools",
+      "Development"
+    ],
+    "screenshots": [
+      "screenshot/terminal-50x15.png",
+      "screenshot/terminal-50x15-man.png",
+      "screenshot/terminal-40x12.png"
+    ],
     "icon": "assets/images/zrterm.png",
     "license": "MIT",
     "source_repo": "https://github.com/nyasu3w2022-auto/cardputer-zero-terminal",
-    "author": {"github": "nyasu3w2022-auto", "display_name": "nyasu3w2022-auto"},
+    "author": {
+      "github": "nyasu3w2022-auto",
+      "display_name": "nyasu3w2022-auto"
+    },
     "share_code": "",
     "permissions": {
       "camera": false,

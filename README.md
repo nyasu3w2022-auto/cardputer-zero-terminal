@@ -2,7 +2,7 @@
 
 Cardputer Zero 向けのネイティブ Linux / LVGL ターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template) をベースに、libvterm と実際の PTY を使用しています。仮想画面と子プロセスの端末サイズは常に **80列×25行**。液晶にはカーソル近傍の **50列×15行**、または **40列×12行**を表示します。
 
-v0.1.3では表示名 **ZRTerm** に加え、実行名・パッケージ名・設定とアセットの識別名も **zrterm** に統一しました。アイコンは大きな仮想画面、水色の小さな表示窓、移動矢印で「部分表示してスクロールする」特徴を表します。[名前の整理と検証結果](docs/identity-ja.md) を参照してください。最下段のAUTO/MAN色とSym修正は維持しています。v0.1.1のSym修正はユーザーによる実機確認済みですが、今回の改名・アイコン変更はこちらでは実機未確認です。
+v0.1.4では表示名 **ZRTerm** に加え、実行名・パッケージ名・設定とアセットの識別名も **zrterm** に統一しました。アイコンは大きな仮想画面、水色の小さな表示窓、移動矢印で「部分表示してスクロールする」特徴を表します。[名前の整理と検証結果](docs/identity-ja.md) を参照してください。v0.1.3に追加した旧パッケージの自動削除・置換情報は、ユーザーの最新方針に合わせて取り除きました。最下段のAUTO/MAN色とSym修正は維持しています。v0.1.1のSym修正はユーザーによる実機確認済みですが、今回の改名・アイコン変更はこちらでは実機未確認です。
 
 ![ZRTermのランチャーアイコン](assets/images/zrterm.png)
 
@@ -71,12 +71,12 @@ cpack --preset cp0-cross-deb
 # または cmake --workflow --preset cp0-cross-package
 ```
 
-初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/ZRTerm_0.1.3_rev1_arm64.deb` です。上の `-DAPP_NAME` と `-DAPP_CONFIG_FILE` は旧ビルドキャッシュを再利用する場合にも新しい識別名を使うための指定です。表示名が古いキャッシュでは `-DAPP_DISPLAY_NAME=ZRTerm` も指定してください。
+初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/ZRTerm_0.1.4_rev1_arm64.deb` です。上の `-DAPP_NAME` と `-DAPP_CONFIG_FILE` は旧ビルドキャッシュを再利用する場合にも新しい識別名を使うための指定です。表示名が古いキャッシュでは `-DAPP_DISPLAY_NAME=ZRTerm` も指定してください。
 
 実機へファイルを転送し、実機上でインストールします。この開発作業では実機への転送・インストールは行っていません。
 
 ```sh
-sudo apt install ./ZRTerm_0.1.3_rev1_arm64.deb
+sudo apt install ./ZRTerm_0.1.4_rev1_arm64.deb
 zrterm
 # 自動検出で内部キーボードを発見できない場合
 zrterm --input /dev/input/eventN
@@ -86,7 +86,7 @@ zrterm --large
 
 標準では `/dev/fb0` を使用します。fbdevを使用中の他のアプリを終了してから起動してください。APPLaunch用エントリも同梱します。DRMは `-DAPP_USE_DRM=ON` で別途ビルドするオプションで、リリースパッケージはfbdev版です。
 
-ランチャーには `Name=ZRTerm`、`Exec=/usr/bin/zrterm`、`Icon=share/images/zrterm.png` を指定します。実際の画像は `/usr/share/APPLaunch/share/images/zrterm.png`、フォント等は `/usr/share/zrterm/` にインストールします。旧版からの移行はパッケージのConflicts/Replacesで扱い、二重のランチャーエントリを残しません。旧名の実行コマンドや互換リンクは作成しません。旧予約設定は削除せず、新アプリからも参照しません。
+ランチャーには `Name=ZRTerm`、`Exec=/usr/bin/zrterm`、`Icon=share/images/zrterm.png` を指定します。実際の画像は `/usr/share/APPLaunch/share/images/zrterm.png`、フォント等は `/usr/share/zrterm/` にインストールします。旧パッケージはユーザーが手動で削除してから新版を導入してください。自動削除・置換のパッケージ情報、移行処理、旧名の互換リンクは含めません。旧予約設定は新アプリから参照しません。
 
 キーボードは標準で `EVIOCGRAB` による排他的入力です。Fn操作が音量・輝度操作として他プロセスにも届くことを防ぐため、grab失敗時は起動を中止します。`--no-grab` は明示的な診断用縮退モードであり、他プロセスへのキー漏れを防げません。内部キーボードの自動検出はCardputer/TCA8418らしい機器に限定し、無関係な入力機器を勝手にgrabしません。
 
