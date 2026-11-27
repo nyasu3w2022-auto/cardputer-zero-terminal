@@ -18,6 +18,7 @@
 #include <png.h>
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace app {
@@ -79,6 +80,119 @@ uint32_t utf8_character_size(const char* text) {
     return 1;
 }
 
+VTermModifier terminal_modifiers(uint16_t sdl_modifiers) {
+    int modifiers = VTERM_MOD_NONE;
+    if (sdl_modifiers & KMOD_SHIFT) modifiers |= VTERM_MOD_SHIFT;
+    if (sdl_modifiers & KMOD_CTRL) modifiers |= VTERM_MOD_CTRL;
+    // Right Alt is exclusively the simulator's Fn key, never terminal Alt.
+    if (sdl_modifiers & KMOD_LALT) modifiers |= VTERM_MOD_ALT;
+    return static_cast<VTermModifier>(modifiers);
+}
+
+VTermKey terminal_control_key(SDL_Keycode key) {
+    switch (key) {
+        case SDLK_RETURN: return VTERM_KEY_ENTER;
+        case SDLK_TAB: return VTERM_KEY_TAB;
+        case SDLK_BACKSPACE: return VTERM_KEY_BACKSPACE;
+        case SDLK_ESCAPE: return VTERM_KEY_ESCAPE;
+        case SDLK_UP: return VTERM_KEY_UP;
+        case SDLK_DOWN: return VTERM_KEY_DOWN;
+        case SDLK_LEFT: return VTERM_KEY_LEFT;
+        case SDLK_RIGHT: return VTERM_KEY_RIGHT;
+        case SDLK_INSERT: return VTERM_KEY_INS;
+        case SDLK_DELETE: return VTERM_KEY_DEL;
+        case SDLK_HOME: return VTERM_KEY_HOME;
+        case SDLK_END: return VTERM_KEY_END;
+        case SDLK_PAGEUP: return VTERM_KEY_PAGEUP;
+        case SDLK_PAGEDOWN: return VTERM_KEY_PAGEDOWN;
+        case SDLK_KP_ENTER: return VTERM_KEY_KP_ENTER;
+        case SDLK_KP_0: return VTERM_KEY_KP_0;
+        case SDLK_KP_1: return VTERM_KEY_KP_1;
+        case SDLK_KP_2: return VTERM_KEY_KP_2;
+        case SDLK_KP_3: return VTERM_KEY_KP_3;
+        case SDLK_KP_4: return VTERM_KEY_KP_4;
+        case SDLK_KP_5: return VTERM_KEY_KP_5;
+        case SDLK_KP_6: return VTERM_KEY_KP_6;
+        case SDLK_KP_7: return VTERM_KEY_KP_7;
+        case SDLK_KP_8: return VTERM_KEY_KP_8;
+        case SDLK_KP_9: return VTERM_KEY_KP_9;
+        case SDLK_KP_MULTIPLY: return VTERM_KEY_KP_MULT;
+        case SDLK_KP_PLUS: return VTERM_KEY_KP_PLUS;
+        case SDLK_KP_COMMA: return VTERM_KEY_KP_COMMA;
+        case SDLK_KP_MINUS: return VTERM_KEY_KP_MINUS;
+        case SDLK_KP_PERIOD: return VTERM_KEY_KP_PERIOD;
+        case SDLK_KP_DIVIDE: return VTERM_KEY_KP_DIVIDE;
+        case SDLK_KP_EQUALS: return VTERM_KEY_KP_EQUAL;
+        default:
+            if (key >= SDLK_F1 && key <= SDLK_F12) {
+                return static_cast<VTermKey>(VTERM_KEY_FUNCTION(key - SDLK_F1 + 1));
+            }
+            return VTERM_KEY_NONE;
+    }
+}
+
+char terminal_ascii(SDL_Keycode key, uint16_t modifiers) {
+    if (key < 32 || key > 126) return 0;
+    char character = static_cast<char>(key);
+    const bool shift = (modifiers & KMOD_SHIFT) != 0;
+    if (character >= 'a' && character <= 'z') {
+        if (shift != ((modifiers & KMOD_CAPS) != 0)) character = static_cast<char>(character - 'a' + 'A');
+    }
+    else if (shift) {
+        constexpr char base[] = "1234567890-=[]\\;',./`";
+        constexpr char shifted[] = "!@#$%^&*()_+{}|:\"<>?~";
+        for (size_t index = 0; base[index] != '\0'; ++index) {
+            if (character == base[index]) {
+                character = shifted[index];
+                break;
+            }
+        }
+    }
+    return character;
+}
+
+bool is_modifier_key(SDL_Keycode key) {
+    return key == SDLK_LSHIFT || key == SDLK_RSHIFT || key == SDLK_LCTRL || key == SDLK_RCTRL ||
+           key == SDLK_LALT || key == SDLK_RALT || key == SDLK_LGUI || key == SDLK_RGUI ||
+           key == SDLK_CAPSLOCK || key == SDLK_NUMLOCKCLEAR || key == SDLK_SCROLLLOCK;
+}
+
+uint16_t modifier_flag(SDL_Keycode key) {
+    switch (key) {
+        case SDLK_LSHIFT: return KMOD_LSHIFT;
+        case SDLK_RSHIFT: return KMOD_RSHIFT;
+        case SDLK_LCTRL: return KMOD_LCTRL;
+        case SDLK_RCTRL: return KMOD_RCTRL;
+        case SDLK_LALT: return KMOD_LALT;
+        case SDLK_RALT: return KMOD_RALT;
+        default: return 0;
+    }
+}
+
+std::string duplicate_text_candidate(SDL_Keycode key, uint16_t modifiers) {
+    if (const auto character = terminal_ascii(key, modifiers)) return std::string(1, character);
+    switch (key) {
+        case SDLK_KP_0: return "0";
+        case SDLK_KP_1: return "1";
+        case SDLK_KP_2: return "2";
+        case SDLK_KP_3: return "3";
+        case SDLK_KP_4: return "4";
+        case SDLK_KP_5: return "5";
+        case SDLK_KP_6: return "6";
+        case SDLK_KP_7: return "7";
+        case SDLK_KP_8: return "8";
+        case SDLK_KP_9: return "9";
+        case SDLK_KP_MULTIPLY: return "*";
+        case SDLK_KP_PLUS: return "+";
+        case SDLK_KP_COMMA: return ",";
+        case SDLK_KP_MINUS: return "-";
+        case SDLK_KP_PERIOD: return ".";
+        case SDLK_KP_DIVIDE: return "/";
+        case SDLK_KP_EQUALS: return "=";
+        default: return {};
+    }
+}
+
 } // namespace
 
 DesktopSimulatorFrame::DesktopSimulatorFrame(const AssetManager& assets) {
@@ -126,7 +240,7 @@ bool DesktopSimulatorFrame::initialize_sdl() {
         return false;
     }
 
-    window_ = SDL_CreateWindow("Template App",
+    window_ = SDL_CreateWindow("Cardputer Zero Terminal",
                                SDL_WINDOWPOS_CENTERED,
                                SDL_WINDOWPOS_CENTERED,
                                kWidth,
@@ -267,6 +381,21 @@ bool DesktopSimulatorFrame::initialize_display() {
     return true;
 }
 
+void DesktopSimulatorFrame::set_terminal_input_callback(terminal::InputCallback callback) {
+    terminal_input_callback_ = std::move(callback);
+    terminal_pressed_keys_.clear();
+    terminal_suppressed_text_.clear();
+    terminal_sdl_modifiers_ = static_cast<uint16_t>(SDL_GetModState());
+    terminal_held_modifiers_ = terminal_sdl_modifiers_ & (KMOD_SHIFT | KMOD_CTRL | KMOD_ALT);
+    terminal_fn_pressed_ = (terminal_sdl_modifiers_ & KMOD_RALT) != 0;
+    suppress_terminal_text_ = false;
+    if (keypad_) {
+        keypad_->set_terminal_input_callback(terminal_input_callback_);
+        keypad_->physical_modifiers_ = terminal_modifiers(terminal_sdl_modifiers_);
+        keypad_->physical_fn_active_ = terminal_fn_pressed_;
+    }
+}
+
 void DesktopSimulatorFrame::bind_dark_mode(lv_subject_t* dark_mode_subject) {
     if (!dark_mode_subject) {
         return;
@@ -327,6 +456,7 @@ bool DesktopSimulatorFrame::process_events() {
     while (SDL_PollEvent(&event)) {
         handle_event(event, running);
     }
+    if (keypad_) keypad_->poll_terminal_repeat();
     return running;
 }
 
@@ -338,7 +468,24 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
         case SDL_WINDOWEVENT:
             if (event.window.event == SDL_WINDOWEVENT_CLOSE) running = false;
             if (event.window.event == SDL_WINDOWEVENT_EXPOSED) render();
-            if (event.window.event == SDL_WINDOWEVENT_LEAVE) update_pointer(0, 0, false);
+            if (event.window.event == SDL_WINDOWEVENT_LEAVE) {
+                update_pointer(0, 0, false);
+                if (terminal_input_callback_ && keypad_) keypad_->handle_pointer(-1, -1, false);
+            }
+            if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST && terminal_input_callback_) {
+                terminal_pressed_keys_.clear();
+                terminal_suppressed_text_.clear();
+                terminal_sdl_modifiers_ = 0;
+                terminal_held_modifiers_ = 0;
+                terminal_fn_pressed_ = false;
+                suppress_terminal_text_ = false;
+                if (keypad_) {
+                    keypad_->handle_pointer(-1, -1, false);
+                    keypad_->clear_one_shot_modifiers();
+                    keypad_->physical_modifiers_ = VTERM_MOD_NONE;
+                    keypad_->physical_fn_active_ = false;
+                }
+            }
             return;
         case SDL_MOUSEMOTION:
             update_pointer(event.motion.x, event.motion.y, pointer_pressed_);
@@ -370,6 +517,10 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
             return;
         case SDL_KEYDOWN:
         case SDL_KEYUP: {
+            if (terminal_input_callback_) {
+                handle_terminal_key(event);
+                return;
+            }
             if (event.key.repeat) {
                 return;
             }
@@ -380,6 +531,29 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
             return;
         }
         case SDL_TEXTINPUT: {
+            if (terminal_input_callback_) {
+                const std::string text = event.text.text;
+                const bool duplicate = suppress_terminal_text_ && !terminal_suppressed_text_.empty() &&
+                    text == terminal_suppressed_text_;
+                suppress_terminal_text_ = false;
+                if (duplicate || terminal_fn_pressed_ ||
+                    (terminal_sdl_modifiers_ & (KMOD_CTRL | KMOD_LALT | KMOD_RALT)) ||
+                    (keypad_ && keypad_->fn_active_)) {
+                    return;
+                }
+                terminal::TerminalInputEvent input{};
+                input.kind = terminal::TerminalInputEvent::Kind::Text;
+                input.modifiers = terminal_modifiers(terminal_sdl_modifiers_);
+                input.text = text;
+                if (keypad_) {
+                    input.modifiers = static_cast<VTermModifier>(input.modifiers | keypad_->terminal_modifiers());
+                    input.text = keypad_->terminal_text(std::move(input.text));
+                    keypad_->clear_one_shot_modifiers();
+                }
+                if (!input.text.empty()) terminal_input_callback_(input);
+                render();
+                return;
+            }
             const char* cursor = event.text.text;
             while (*cursor != '\0') {
                 const auto length = utf8_character_size(cursor);
@@ -397,6 +571,83 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
         default:
             return;
     }
+}
+
+void DesktopSimulatorFrame::handle_terminal_key(const SDL_Event& event) {
+    const auto key = event.key.keysym.sym;
+    const bool pressed = event.type == SDL_KEYDOWN;
+    const auto flag = modifier_flag(key);
+    if (flag != 0) {
+        if (pressed) terminal_held_modifiers_ |= flag;
+        else terminal_held_modifiers_ &= ~flag;
+    }
+    terminal_sdl_modifiers_ = event.key.keysym.mod | terminal_held_modifiers_;
+    if (!pressed) terminal_sdl_modifiers_ &= ~flag;
+    if (key == SDLK_RALT) {
+        terminal_fn_pressed_ = pressed;
+        if (!pressed) terminal_sdl_modifiers_ &= ~KMOD_RALT;
+    }
+    if (keypad_) {
+        keypad_->physical_modifiers_ = terminal_modifiers(terminal_sdl_modifiers_);
+        keypad_->physical_fn_active_ = terminal_fn_pressed_ || (terminal_sdl_modifiers_ & KMOD_RALT);
+    }
+    if (is_modifier_key(key)) return;
+    if (!pressed) {
+        terminal_pressed_keys_.erase(key);
+        return;
+    }
+
+    auto found = terminal_pressed_keys_.find(key);
+    if (event.key.repeat && found != terminal_pressed_keys_.end()) {
+        const auto press = found->second;
+        suppress_terminal_text_ = press.suppress_text;
+        terminal_suppressed_text_ = press.suppressed_text;
+        // Toggle and Quit are edges, whereas pans and terminal keys may repeat.
+        if (press.emit && !(press.event.kind == terminal::TerminalInputEvent::Kind::Local &&
+                            (press.event.action == terminal::LocalAction::ToggleFollow ||
+                             press.event.action == terminal::LocalAction::Quit))) {
+            terminal_input_callback_(press.event);
+        }
+        return;
+    }
+
+    TerminalPress press{};
+    auto& input = press.event;
+    input.modifiers = terminal_modifiers(terminal_sdl_modifiers_);
+    if (keypad_) input.modifiers = static_cast<VTermModifier>(input.modifiers | keypad_->terminal_modifiers());
+    const bool fn = terminal_fn_pressed_ || (terminal_sdl_modifiers_ & KMOD_RALT) ||
+                    (keypad_ && keypad_->fn_active_);
+    if (fn) {
+        press.suppress_text = true;
+        press.emit = DesktopVirtualKeypad::make_fn_event(key, input.modifiers, input);
+    }
+    else if (const auto control = terminal_control_key(key); control != VTERM_KEY_NONE) {
+        input.kind = terminal::TerminalInputEvent::Kind::Key;
+        input.key = control;
+        press.suppress_text = true;
+        press.emit = true;
+    }
+    else if (input.modifiers & (VTERM_MOD_CTRL | VTERM_MOD_ALT)) {
+        press.suppress_text = true;
+        if (const char character = terminal_ascii(key, terminal_sdl_modifiers_)) {
+            input.kind = terminal::TerminalInputEvent::Kind::Text;
+            input.text.assign(1, character);
+            if (keypad_) input.text = keypad_->terminal_text(std::move(input.text));
+            press.emit = true;
+        }
+    }
+    // For ordinary text, SDL_TEXTINPUT is the sole source (including UTF-8/IME).
+    if (press.suppress_text) press.suppressed_text = duplicate_text_candidate(key, terminal_sdl_modifiers_);
+    suppress_terminal_text_ = press.suppress_text;
+    terminal_suppressed_text_ = press.suppressed_text;
+    terminal_pressed_keys_[key] = press;
+    if (press.suppress_text && keypad_) keypad_->clear_one_shot_modifiers();
+    // A repeat without a recorded original press must not toggle follow.
+    if (press.emit && !(event.key.repeat && input.kind == terminal::TerminalInputEvent::Kind::Local &&
+                        (input.action == terminal::LocalAction::ToggleFollow || input.action == terminal::LocalAction::Quit))) {
+        terminal_input_callback_(input);
+    }
+    render();
 }
 
 void DesktopSimulatorFrame::update_pointer(int32_t window_x, int32_t window_y, bool pressed) {

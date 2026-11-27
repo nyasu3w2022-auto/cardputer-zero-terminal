@@ -9,8 +9,10 @@
 #if USE_DESKTOP
 
 #include "lvgl.h"
+#include "terminal_input.h"
 
 #include <cstdint>
+#include <string>
 
 struct SDL_Renderer;
 
@@ -28,8 +30,11 @@ public:
     void emit_key(uint32_t key);
     void emit_key_state(uint32_t key, bool pressed);
     void render(SDL_Renderer* renderer) const;
+    void set_terminal_input_callback(terminal::InputCallback callback);
 
 private:
+    friend class DesktopSimulatorFrame;
+
     enum class Mode : uint8_t {
         Base,
         Shift,
@@ -40,6 +45,12 @@ private:
     void handle_key(uint8_t key_index);
     void set_mode(Mode mode);
     void clear_one_shot_modifiers();
+    VTermModifier terminal_modifiers() const;
+    std::string terminal_text(std::string text) const;
+    static bool make_fn_event(uint32_t key, VTermModifier modifiers,
+                              terminal::TerminalInputEvent& event);
+    void emit_terminal_key(uint8_t key_index);
+    void poll_terminal_repeat();
 
     lv_indev_t* indev_{nullptr};
     lv_group_t* group_{nullptr};
@@ -52,6 +63,13 @@ private:
     int16_t pressed_key_{-1};
     uint32_t held_pointer_key_{0};
     Mode mode_{Mode::Base};
+    terminal::InputCallback terminal_input_callback_;
+    terminal::TerminalInputEvent pointer_repeat_event_{};
+    VTermModifier physical_modifiers_{VTERM_MOD_NONE};
+    bool physical_fn_active_{false};
+    uint32_t pointer_repeat_at_{0};
+    bool pointer_terminal_dispatched_{false};
+    bool pointer_repeat_active_{false};
 };
 
 } // namespace app

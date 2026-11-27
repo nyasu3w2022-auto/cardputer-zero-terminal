@@ -1,521 +1,114 @@
-<p align="center">
-  <picture>
-    <source
-      media="(prefers-color-scheme: dark)"
-      srcset="./screenshot/app-simulator-dark-darwin.png"
-    />
-    <source
-      media="(prefers-color-scheme: light)"
-      srcset="./screenshot/app-simulator-light-darwin.png"
-    />
-  <img
-    src="./screenshot/app-simulator-light-darwin.png"
-    alt="CardputerZero Template running in the desktop simulator"
-    width="315"
-  />
-  </picture>
-</p>
+# Cardputer Zero Terminal
 
-<div align="center">
-    <h1>CardputerZero Application Template</h1>
-</div>
+Cardputer Zero 向けのネイティブ Linux / LVGL ターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template) をベースに、libvterm と実際の PTY を使用しています。仮想画面と子プロセスの端末サイズは常に **80列×25行**。液晶にはカーソル近傍の **50列×15行**、または **40列×12行**を表示します。
 
-<div align="center">
-  <p>A simple starter template for building embedded Linux GUI applications with LVGL and CMake.</p>
-</div>
+初期リリースです。Linux デスクトップシミュレータと ARM64 クロスビルドが検証対象で、Cardputer Zero 実機での確認はまだ行っていません。実機のキーボードドライバ、アクセス権、画面占有の挙動は実機での確認が必要です。詳細は [設計](docs/design-ja.md) と [テスト結果](docs/testing-ja.md) を参照してください。
 
-<p align="center" style="margin: 20px 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 12px;">
-  <img src="https://img.shields.io/badge/SDL3-173B73?style=flat-square&logo=sdl&logoColor=white" alt="SDL3" />
-  <img src="https://img.shields.io/badge/CMake-064F8C?style=flat-square&logo=cmake&logoColor=white" alt="CMake" />
-  <img src="https://img.shields.io/badge/LVGL-2A9FD6?style=flat-square&logo=lvgl&logoColor=white" alt="LVGL" />
-  <img src="https://img.shields.io/badge/Raspberry%20Pi-A22846?style=flat-square&logo=raspberrypi&logoColor=white" alt="Raspberry Pi" />
-</p>
+以下は実装から保存した320×170のANSIデモ描画です。実機の写真ではありません。
 
-<p align="center">
-  <a href="https://discord.gg/ysQAWBUE9Q">
-    <img
-      src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=flat-square&logo=discord&logoColor=white"
-      alt="Join Discord"
-    />
-  </a>
-</p>
-It is intended to be used as a clean development baseline: desktop builds use an SDL hardware-accelerated compositor for fast UI preview, while device builds use the Linux/LVGL platform drivers.
+![50×15・6×10フォント](screenshot/terminal-50x15.png)
 
-## Project Overview
+![40×12・8×13フォント](screenshot/terminal-40x12.png)
 
-In this example project, we used small MVVM-style structure around LVGL:
+## 表示と操作
 
-- **UI layer**: screens and widgets are implemented with LVGL objects. `BaseScreen` owns the page root, title bar, nav bar, and page content. Widgets derive from `BaseWidgets` and expose a `build()` entry point.
-- **Data model**: `BaseModel` stores application state such as current page and theme mode.
-- **View model**: `BaseViewModel` exposes model state as LVGL observer subjects and provides UI actions such as page switching, counter updates, theme toggle, and quit request.
-- **Reactive/data binding**: `src/reactive` wraps LVGL observer subjects and common bindings so labels, styles, flags, widget values, and events can be connected to application state.
-- **Data flow**: user input triggers widget callbacks, callbacks update `BaseViewModel`, view model publishes subjects, and bound UI objects refresh automatically through LVGL observers.
-- **Platform layer**: platform code owns Linux input integration and other hardware-facing services. The nav bar maps hardware/keyboard keys `4` to `8`, plus `ESC` for quit.
+50×15 は6×10ピクセルの X11 ビットマップフォントで300×150ピクセルを使用します。40×12 は8×13フォントで320×156ピクセルです。アンチエイリアスや縮小は使用しません。下端には `AUTO` / `MAN`、表示サイズ、仮想画面の表示範囲を表示します。範囲外のカーソルは `C列,行` で示します。
 
-Current demo UI:
+- **Fn+Q**: カーソル追従のON/OFF。長押しで繰り返し切り替えません。
+- **Fn+W / A / S / D**: 上 / 左 / 下 / 右へ表示範囲を1セル移動。長押しリピートあり。操作すると追従はOFFになります。
+- **Fn+I**: 40×12、**Fn+U**: 50×15を選択。同じ操作の繰り返しでも循環しません。
+- **Fn+F / Z / X / C**: 子プロセスへ通常の上 / 左 / 下 / 右キーを送信。
+- **Fn+Esc**: アプリを終了。**Esc単独**は子プロセスへ送信します。
+- **Ctrl+C**: 本物の端末Ctrl+C。表示移動には使いません。
 
-- Page 1: Hello World, font weight toggle, LVGL version info, light/dark theme toggle, page navigation.
-- Page 2: Counter page, increment/decrement actions, simple page navigation.
+追従OFFは、通常の入力、時間経過、ズーム変更では解除されません。ズームしてもPTYのサイズは変わらず、子プロセスへSIGWINCHを送りません。手動移動はスクロールバックではありません。表示中の内容は引き続き更新されます。
 
-## Repository Layout
+自動追従は出力バッチの最終カーソルが可視のときだけ動きます。余白は50×15で左右5列・上下2行、40×12で左右4列・上下2行です。表示位置は仮想画面内に制限されます。
 
-```text
-.
-├── assets/                 # Runtime assets used by the app
-│   ├── applications/       # Desktop/app launcher metadata
-│   ├── audio/              # Audio resources
-│   ├── fonts/              # TTF fonts loaded through FreeType
-│   └── images/             # Image resources
-├── screenshot/             # Simulator screenshots for supported desktop platforms
-├── src/
-│   ├── app/                # Application lifecycle, asset loading, screen management
-│   ├── config/             # LVGL config headers for desktop and device builds
-│   ├── logger/             # Project logging wrapper
-│   ├── model/              # Base application data model
-│   ├── platform/           # Platform input/hardware integration
-│   ├── reactive/           # LVGL observer subjects and binding helpers
-│   ├── view/               # Theme, UI constants, screens, and widgets
-│   │   ├── screens/        # Page-level LVGL screens
-│   │   └── widgets/        # Reusable LVGL widgets such as nav bar and icon button
-│   ├── viewmodel/          # BaseViewModel and UI-facing actions/state subjects
-│   └── main.cpp            # Program entry point
-├── CMakeLists.txt          # Build graph, dependencies, options, targets
-├── CMakePresets.json       # Desktop/device configure and build presets
-└── README.md
+## Linuxデスクトップでビルド
+
+C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱されているため別途インストール不要です。
+
+```sh
+sudo apt install build-essential ninja-build libpng-dev libjpeg-dev \
+  libfmt-dev libsdl2-dev libfreetype-dev zlib1g-dev
+# UbuntuなどのCMakeが古い場合は、別途3.31以上を用意してください。
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON
+cmake --build --preset linux-x86-64-dbg -j 6
+ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
+./build/linux-x86-64/Debug/cardputer-zero-terminal
 ```
 
-### Modules
+SDLシミュレータでは **右AltをFnとして押しながら**操作します。画面上の仮想FnキーをクリックしてからQなどをクリックする方法も使えます。通常の入力はSDLのUTF-8テキスト入力を使います。macOS/Windowsのテンプレート用プリセットは残していますが、このPTY/evdev実装の対応対象はLinuxです。
 
-- `src/app/asset_manager.*`: resolves runtime assets from the optional CMake asset root, source tree `assets/`, and installed `/usr/share/<APP_NAME>/` path.
-- `src/app/screen_namager.cpp`: switches LVGL screens when the current page subject changes.
-- `src/app/desktop_simulator_frame.*`: owns the desktop SDL window, renderer, high-resolution shell textures, input, and LVGL texture composition.
-- `src/config/lv_conf_desktop.h`: desktop LVGL rendering settings.
-- `src/config/lv_conf_cm0.h`: embedded Linux/CardputerZero LVGL settings.
-- `src/platform/linux_input.*`: Linux evdev keypad support and desktop SDL keyboard routing for nav buttons.
-- `src/reactive/subjects.*`: typed wrappers around LVGL subjects.
-- `src/reactive/bindings.*`: helper bindings for labels, theme, widget values, flags, states, and events.
-- `src/view/widgets/navbar.*`: bottom navigation bar and icon-button action mapping.
-- `src/view/widgets/icon_button.*`: transparent icon button with font/color/theme support.
-
-## Build Options
-
-Common CMake cache options:
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `USE_DESKTOP` | `ON` | Build SDL desktop simulator when `ON`; build embedded Linux target when `OFF`. |
-| `APP_NAME` | `template_app` | Application name used by installed asset lookup. |
-| `APP_ASSETS_ROOT` | empty | Optional runtime asset root. Expected layout includes `fonts/`, `images/`, etc. |
-| `APP_CONFIG_FILE` | platform default | Optional config path. Defaults to `config/template-app.conf` for desktop builds and `/etc/template-app.conf` for device builds. |
-| `APP_KEY_INPUT_DEVICE` | empty | Optional Linux evdev device path, e.g. `/dev/input/event0`. Empty means auto-scan `/dev/input/event*`. |
-| `APP_FRAMEBUFFER_DEVICE` | `/dev/fb0` | Linux framebuffer device used by embedded builds when `APP_USE_DRM=OFF`. |
-| `APP_USE_DRM` | `OFF` | Use LVGL's Linux DRM/KMS backend instead of fbdev for embedded builds. |
-| `APP_DRM_DEVICE` | `/dev/dri/card0` | DRM device path used when `APP_USE_DRM=ON`. |
-| `APP_DRM_CONNECTOR_ID` | `-1` | DRM connector id used when `APP_USE_DRM=ON`; `-1` auto-selects. |
-
-Asset lookup order:
-
-1. `APP_ASSETS_ROOT` when provided by CMake
-2. source-tree `assets/` for development
-3. `/usr/share/<APP_NAME>/` for installed deployments
-
-Theme startup behavior is configured in `config/template-app.conf`:
-
-```ini
-[application]
-dark_mode=yes
+```sh
+# ANSIデモ（子シェルを起動しない）
+./build/linux-x86-64/Debug/cardputer-zero-terminal --demo
+# 指定コマンドを起動
+./build/linux-x86-64/Debug/cardputer-zero-terminal -- /bin/sh -lc 'stty size; exec /bin/sh'
+# ネイティブ320×170フレームを保存
+./build/linux-x86-64/Debug/cardputer-zero-terminal --demo \
+  --capture /tmp/terminal.png --state-file /tmp/terminal.json
 ```
 
-Set `dark_mode` to `yes` or `no`. The parser also accepts `true`/`false` and `1`/`0`.
-Installed device builds use `/etc/template-app.conf` as the system default. Changing the theme
-from the navigation bar (keyboard shortcut `6`) writes a per-user override to
-`$XDG_CONFIG_HOME/template-app/template-app.conf`, or `~/.config/template-app/template-app.conf`
-when `XDG_CONFIG_HOME` is not set. The per-user file takes precedence on the next launch.
+## ARM64パッケージ
 
-## Desktop Builds
-
-Desktop builds are intended for fast UI development. LVGL renders at the device-native `320x170` resolution, while SDL composites that texture into a hardware-accelerated, high-DPI simulator window with the full-resolution device shell.
-
-Current dependencies info:
-
-| Dependency | Version | Source | Notes |
-| --- | --- | --- | --- |
-| LVGL | `v9.5.0` | `CMakeLists.txt` FetchContent | Main GUI framework. |
-| fmt | `12.1.0` | System package manager or `vcpkg.json` override | Logging and formatted strings. |
-| libpng | `1.6.48` | System package manager or `vcpkg.json` override | PNG image decoding support for LVGL. |
-| libjpeg-turbo | `3.1.3` | System package manager or `vcpkg.json` override | JPEG image decoding support for LVGL. |
-| zlib | `1.3.1` | System package manager or `vcpkg.json` override | Compression dependency used by image libraries. |
-| SDL2 | `2.32.54` | System package manager or `vcpkg.json` override | Desktop simulator display and input backend. |
-| FreeType | `2.13.3` | System package manager or `vcpkg.json` override | Runtime TTF font rendering. |
-
-> Windows vcpkg installs use the versions above through manifest mode, with the registry baseline pinned in `vcpkg-configuration.json`.
-
-### Linux Desktop
-
-Debian/Ubuntu dependencies:
-
-```shell
-sudo apt update
-sudo apt install -y \
-  build-essential \
-  cmake \
-  ninja-build \
-  libpng-dev \
-  libjpeg-dev \
-  libfmt-dev \
-  libsdl2-dev \
-  libfreetype-dev \
-  zlib1g-dev
-```
-
-> [!NOTE]
-> Minimal CMake version is 3.31.0 (in coordinate with Debian 13 trixie), for Ubuntu user you can install latest cmake via `snap`
-> and run following cmake command with `/snap/bin/cmake`.
-
-
-Configure:
-
-```shell
-cmake --preset linux-x86-64
-```
-
-Build:
-
-```shell
-cmake --build --preset linux-x86-64-dbg
-# alternatively, you can run release build
-# cmake --build --preset linux-x86-64-rel
-```
-
-Run:
-
-```shell
-./build/linux-x86-64/Debug/template_app
-# or launch release build
-# ./build/linux-x86-64/Release/template_app
-```
-
-### macOS Desktop
-
-Install the Apple command-line tools:
-
-```shell
-xcode-select --install
-```
-
-Install dependencies with Homebrew:
-
-```shell
-brew install \
-  cmake \
-  ninja \
-  libpng \
-  jpeg \
-  fmt \
-  sdl2 \
-  freetype \
-  dpkg \
-  zlib
-```
-
-Configure for Apple Silicon:
-
-```shell
-cmake --preset darwin-arm64
-```
-
-Build:
-
-```shell
-cmake --build --preset darwin-arm64-dbg
-# alternatively, you can run release build
-# cmake --build --preset darwin-arm64-rel
-```
-
-Run:
-
-```shell
-./build/darwin-arm64/Debug/template_app
-# or launch release build
-# ./build/darwin-arm64/Release/template_app
-```
-
-For Intel macOS, use the `darwin-x86-64` configure preset and matching build preset:
-
-```shell
-cmake --preset darwin-x86-64
-cmake --build --preset darwin-x86-64-dbg
-# alternatively, you can run release build
-# cmake --build --preset darwin-x86-64-rel
-./build/darwin-x86-64/Debug/template_app
-# or launch release build
-# ./build/darwin-x86-64/Release/template_app
-```
-
-### Windows Desktop
-
-Install CMake and Ninja:
-
-```powershell
-winget install Kitware.CMake
-winget install Ninja-build.Ninja
-```
-
-Install a C++ toolchain. Choose one of the following.
-
-MSVC Build Tools:
-
-```powershell
-winget install Microsoft.VisualStudio.BuildTools
-```
-
-In the Visual Studio installer, enable **Desktop development with C++** and make sure MSVC and a Windows SDK are selected.
-
-MinGW-w64:
-
-```powershell
-winget install BrechtSanders.WinLibs.POSIX.UCRT
-```
-Alternatively, you can download from [`winlibs`](https://winlibs.com/). 
-
-Install vcpkg:
-
-```powershell
-git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
-C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
-```
-
-Configure environmental variables for current terminal:
-
-```
-$env:VCPKG_ROOT="C:\vcpkg"
-$env:PATH="$env:VCPKG_ROOT;$env:PATH"
-```
-
-> [!TIP]
-> Change `VCPKG_ROOT` to your vcpkg installation directory if it is located elsewhere.
->
-> These environment variables are **session-scoped**, meaning they only apply to the current terminal session.
-> Once the terminal is closed, the variables will be lost and need to be set again in a new session.
-> If you want to a persist environment variable
-> ```powershell
-> setx VCPKG_ROOT "C:\vcpkg"
-> ```
-
-
-Configure and build with MSVC:
-
-> [!IMPORTANT]
-> These steps require launching CMake from a **Developer Command Prompt** or **Developer PowerShell** provided by Visual Studio.
->
-> This ensures that the MSVC environment (compiler, linker, and Windows SDK paths) is properly initialized.
->
-> Without this environment setup, CMake may fail to detect or correctly configure the MSVC toolchain.
-
-```powershell
-cmake --preset win32-msvc
-cmake --build --preset win32-msvc-dbg
-.\build\msvc\Debug\template_app.exe
-
-# alternatively for release build
-# cmake --build --preset win32-msvc-rel
-# .\build\msvc\Release\template_app.exe
-```
-
-Configure and build with MinGW-w64:
-
-> [!IMPORTANT]
-> These steps require a properly configured MinGW-w64 toolchain in your system PATH.
->
-> Please ensure the following compilers are available in the current terminal session:
-> - gcc
-> - g++
-> - ld
-> - ar
->
-> You can verify the setup by running:
-> ```powershell
-> gcc --version
-> g++ --version
-> ```
->
-> If these commands are not recognized, you must add MinGW-w64 `bin` directory to your PATH before configuring CMake.
-
-```powershell
-cmake --preset win32-mingw64
-cmake --build --preset win32-mingw64-dbg
-.\build\mingw64\Debug\template_app.exe
-
-# alternatively for release build
-# cmake --build --preset win32-mingw64-rel
-#.\build\mingw64\Release\template_app.exe
-```
-> [!NOTE]
-> `VCPKG` will handle the dependencies during CMake configuration process automatically, 
-> this may take several minutes depend on you network connection.
-
-## CardputerZero Cross Build
-
-This preset builds an aarch64 Linux target from a host machine with an `aarch64-linux-gnu-gcc/g++` toolchain.
-The BSP at `.cache/sdk_bsp-src` is treated as a sysroot: headers, libraries, startup objects, and pkg-config metadata are resolved from that directory first.
-If that directory does not exist on the first configure, the toolchain downloads and extracts `sdk_bsp.tar.gz` automatically before CMake runs compiler checks.
-
-Install a cross compile toolchain:
-
-+ Debian
-
-```shell
-sudo apt install crossbuild-essential-arm64
-```
-+ MacOS
-
-```shell
-brew install aarch64-unknown-linux-gnu
-```
-
-> [!NOTE]
-> On Windows, it's recommended to use WSL for cross build
-> or you can download [cross compile tools](https://sysprogs.com/getfile/2542/raspberry64-gcc14.2.0.exe) and configure the `PATH` yourself
-
-Configure:
-
-```shell
+```sh
+sudo apt install crossbuild-essential-arm64 dpkg-dev
 cmake --preset cp0-cross
-```
-
-Build:
-
-```shell
-cmake --build --preset cp0-cross-dbg
-# or release build
-# cmake --build --preset cp0-cross-rel
-```
-
-Deploy the release package to your device after filling in your device user and IP:
-
-```shell
-REMOTE_USER=<user> REMOTE_HOST=<device-ip> ./deploy.sh
-```
-
-By default, the debian package is copied to '$HOME' folder, normally it's under '/home/\<user\>'.
-
-On your device, install the copied package with `apt` and replace the package file name with the one you copied:
-
-```shell
-sudo apt install --no-install-recommends ./TemplateApp_0.2.1_rev1_arm64.deb
-```
-
-
-## Development Guide
-
-### Navigation Keys
-
-The first page bottom nav bar maps hardware/keyboard keys from left to right:
-
-| Key | Nav item |
-| --- | --- |
-| `4` | First icon button |
-| `5` | Second icon button |
-| `6` | Third icon button |
-| `7` | Fourth icon button |
-| `8` | Fifth icon button |
-| `ESC` | First icon button / quit |
-
-The counter page uses direct keyboard shortcuts:
-
-| Key | Action |
-| --- | --- |
-| `ESC` | Return to the first page |
-| `Left` | Decrease the counter |
-| `Right` | Increase the counter |
-
-### Adding a Screen
-
-1. Add a new page enum value in `src/model/base_model.h`.
-2. Add the page transition/state logic in `BaseModel` and `BaseViewModel`.
-3. Create a screen under `src/view/screens/` deriving from `BaseScreen`.
-4. Extend `ScreenManager` to load the new screen when the page subject changes.
-5. Update `NavBar` icons and callbacks as needed.
-
-### Adding a Widget
-
-1. Derive from `BaseWidgets`.
-2. Implement `build()` and create LVGL objects under `parent_`.
-3. Use `reactive::bind_*` helpers for text, style, state, or event bindings.
-4. Keep LVGL observer lifetimes object-bound whenever possible with `lv_subject_add_observer_obj` or `reactive::observe_obj`.
-
-### Fonts and Assets
-
-Device builds use Noto Sans CJK Medium for the default bold text and Noto Sans CJK Regular for regular-weight text. They are loaded through FreeType from:
-
-```text
-/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc
-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
-```
-
-When either system font is unavailable, the UI falls back to LVGL's built-in Montserrat fonts. Desktop builds always use the fallback fonts. Runtime icon and other asset fonts remain under:
-
-```text
-assets/fonts/
-/usr/share/<APP_NAME>/fonts/
-```
-
-You can also provide an asset root at configure time:
-
-```shell
-cmake --preset darwin-arm64 -DAPP_ASSETS_ROOT=/path/to/assets
-```
-
-
-## Debian Package
-
-Debian packages are produced with CPack and written to `dist/`. The package file name follows:
-
-```text
-<AppName>_<Version>_<Revision>_arm64.deb
-```
-
-Default example:
-
-```text
-dist/TemplateApp_0.2.1_rev1_arm64.deb
-```
-
-Package layout:
-
-| Path | Content |
-| --- | --- |
-| `/usr/bin/template_app` | Application executable. |
-| `/etc/template-app.conf` | System-default application settings, including the startup theme. |
-| `/usr/share/template_app/` | Runtime assets: fonts, images, audio. |
-| `/usr/share/APPLaunch/applications/template_app.desktop` | APPLaunch launcher entry. |
-| `/usr/share/APPLaunch/share/images/template*.png` | APPLaunch launcher icons/fallbacks. |
-| `/usr/lib/systemd/system/template_app.service` | Optional systemd service for embedded autostart. |
-| `/usr/share/doc/template_app/` | README and third-party asset license notes. |
-
-Build and package:
-
-```shell
-cmake --preset cp0-cross
-cmake --build --preset cp0-cross-rel
+cmake --build --preset cp0-cross-rel -j 6
 cpack --preset cp0-cross-deb
+# または cmake --workflow --preset cp0-cross-package
 ```
 
-Or run the full configure, release build, and package flow with one workflow preset:
+初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/CardputerZeroTerminal_0.1.0_rev1_arm64.deb` です。
 
-```shell
-cmake --workflow --preset cp0-cross-package
+実機へファイルを転送し、実機上でインストールします。この開発作業では実機への転送・インストールは行っていません。
+
+```sh
+sudo apt install ./CardputerZeroTerminal_0.1.0_rev1_arm64.deb
+cardputer-zero-terminal
+# 自動検出で内部キーボードを発見できない場合
+cardputer-zero-terminal --input /dev/input/eventN
+# 起動時に大きい文字を選択
+cardputer-zero-terminal --large
 ```
 
-> [!NOTE]
-> Use Debian based Linux host with CPack generator 
-> as other OS may not resolve the dependencies correctly
-> no full dpkg, dpkg-shlibdeps, objdump and readelf support
+標準では `/dev/fb0` を使用します。fbdevを使用中の他のアプリを終了してから起動してください。APPLaunch用エントリも同梱します。DRMは `-DAPP_USE_DRM=ON` で別途ビルドするオプションで、リリースパッケージはfbdev版です。
 
-# Contributing
+キーボードは標準で `EVIOCGRAB` による排他的入力です。Fn操作が音量・輝度操作として他プロセスにも届くことを防ぐため、grab失敗時は起動を中止します。`--no-grab` は明示的な診断用縮退モードであり、他プロセスへのキー漏れを防げません。内部キーボードの自動検出はCardputer/TCA8418らしい機器に限定し、無関係な入力機器を勝手にgrabしません。
 
-If you have better framework designs on Embedded Linux or build system practice, feel free to let us know.
+画面とevdevへの読み書き権限を用意してください。安易に `sudo` で起動すると**子シェルもroot**になります。アプリは呼び出したユーザーの権限でシェルを起動し、ログインや権限分離を提供しません。一般ユーザー向けの適切なdevice group/udev設定を推奨します。systemdサービスは標準でインストールしません。
 
-# License
+終了すると子プロセスグループへ終了シグナルを送り、PTYとキーボードgrabを解放します。シェルの `exit` でもアプリは終了します。
 
-Project released under MIT license. More license information can be found in assets folder. 
+## 制限と構成
+
+日本語IME、日本語グリフの網羅、スクロールバック、選択・コピー、タブ、フォント設定の保存は今回の範囲外です。libvtermはUTF-8と全角セルを処理しますが、同梱BDFにない文字は `?` になります。全角は2セルを維持します。`TERM=xterm-256color` を設定するため、端末定義用の `ncurses-term` をパッケージ依存に含めています。完全なxterm互換性を保証するものではありません。
+
+`src/model/terminal_model.*` がlibvtermの80×25モデル、`terminal_viewport.*` が追従・表示位置、`src/platform/pty_session.*` が実PTY、`terminal_input.*` / `terminal_keymap.*` がevdev入力を担当します。ViewModelがローカル操作と子プロセス入力を分離し、`src/view/screens/terminal_screen.*` が320×170のピクセルをLVGLへ描画します。テンプレートのデモ用クラスは残していますが、端末のライフサイクルからは使用しません。
+
+`/etc/cardputer-zero-terminal.conf` はテンプレート互換の予約ファイルで、今回の端末アプリは読み込みません。設定は起動引数で指定してください。
+
+`app-builder.json` の識別情報はこのパッケージに合わせています。`store` は未公開の草案で、`share_code` は未割り当ての空文字です。ローカルの構造検証が成功してもストア提出可能とは限りません。今回の公開先はユーザー所有の**非公開GitHubリポジトリ**だけで、ストア公開は行っていません。
+
+## License / provenance
+
+アプリはMIT。テンプレートの著作権表示を維持しています。libvtermはMIT、端末用X11ビットマップフォントはpublic domainです。詳細は [third_party/README.md](third_party/README.md) と同梱ライセンスを参照してください。
+
+## English summary
+
+A native Linux/LVGL terminal for Cardputer Zero. The PTY and libvterm remain fixed at 80×25; a cursor-following viewport shows 50×15 with a 6×10 bitmap font, or 40×12 with an 8×13 font. Fn+Q toggles follow, Fn+WASD pans and disables follow, Fn+I/U selects large/compact, Fn+FZXC sends terminal arrows, and Fn+Esc exits. Ctrl+C remains terminal input. Desktop simulation uses Right Alt as Fn. Linux host and ARM64 builds are the target; actual hardware validation is still required. Run with ordinary-user display/input permissions rather than starting an unintended root shell.
+
+## SDL/PTY integration tests
+
+ウィンドウ操作と実PTYを使う統合テストは、Linux上のXvfb・xdotool・libXtst・Vim・Python3で再実行できます。通常のビルド/実行ではこれらのテスト用依存は不要です。
+
+```sh
+sudo apt install xvfb xdotool libxtst6 vim
+xvfb-run -a python3 tests/test_simulator.py
+# 特定のケースのみ
+xvfb-run -a python3 tests/test_simulator.py --only 'PTY size'
+```
+
+テストのFn操作は単一の右Alt実キーコードをXTestで注入します。名前付きの `xdotool Alt_R` がXvfbで余計な左Altを補助注入するケースを避け、実アプリのAlt入力を誤って除去しないためです。テスト成果物は `build/simulator-tests/` に保存します。

@@ -1,0 +1,30 @@
+Commands: ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
+          xvfb-run -a python3 tests/test_simulator.py
+Date: 2026-11-27
+
+Test project /home/ubuntu/cardputer-zero-terminal/build/linux-x86-64
+    Start 1: terminal_core
+1/4 Test #1: terminal_core ....................   Passed    0.01 sec
+    Start 2: pty_session
+2/4 Test #2: pty_session ......................   Passed    1.09 sec
+    Start 3: terminal_input
+3/4 Test #3: terminal_input ...................   Passed    0.01 sec
+    Start 4: bitmap_font
+4/4 Test #4: bitmap_font ......................   Passed    0.06 sec
+
+[0;32m100% tests passed[0;0m out of 4
+
+Total Test time (real) =   1.17 sec
+PASS default
+PASS toggle ignores repeat
+PASS pan repeat and Fn release order
+PASS zoom preserves manual top-left
+PASS large selection is idempotent
+PASS clickable virtual keyboard
+PASS real PTY key bytes / local isolation
+PASS PTY size remains 25 80
+PASS Ctrl+C interrupts foreground process
+PASS real Alt Ctrl Shift are preserved
+PASS Vim full-screen edit and save
+PASS manual mode survives typing and new output
+12 simulator integration checks passed

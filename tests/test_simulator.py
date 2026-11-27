@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Linux SDL/PTY integration checks. Run under xvfb-run; requires xdotool."""
+import argparse
+import ctypes
+import ctypes.util
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import time
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--binary', default='build/linux-x86-64/Debug/cardputer-zero-terminal')
+parser.add_argument('--output', default='build/simulator-tests')
+parser.add_argument('--only', default='', help='Run checks whose name contains this text')
+args = parser.parse_args()
+binary = str(Path(args.binary).resolve())
+output = Path(args.output).resolve()
+output.mkdir(parents=True, exist_ok=True)
+
+# xdotool's named Alt_R injection can add a LeftAlt companion on Xvfb.
+# Inject a single physical keycode instead of testing that synthetic artifact.
+x11 = ctypes.CDLL(ctypes.util.find_library('X11'))
+xtst = ctypes.CDLL(ctypes.util.find_library('Xtst'))
+x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XStringToKeysym.argtypes = [ctypes.c_char_p]
+x11.XStringToKeysym.restype = ctypes.c_ulong
+x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x11.XKeysymToKeycode.restype = ctypes.c_ubyte
+x11.XFlush.argtypes = [ctypes.c_void_p]
+xtst.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+display = x11.XOpenDisplay(None)
+if not display:
+    raise RuntimeError('No X display; run this script under xvfb-run')
+
+
+def edge(key, pressed):
+    code = x11.XKeysymToKeycode(display, x11.XStringToKeysym(key.encode()))
+    if not code or not xtst.XTestFakeKeyEvent(display, code, bool(pressed), 0):
+        raise RuntimeError('Cannot inject physical key: ' + key)
+    x11.XFlush(display)
+    time.sleep(0.025)
+
+
+def xd(*values):
+    return subprocess.check_output(['xdotool', *map(str, values)], stderr=subprocess.DEVNULL).decode().strip()
+
+
+class Run:
+    def __init__(self, name, command=None):
+        self.name = name
+        self.state = output / (name + '.json')
+        self.log = open(output / (name + '.log'), 'w')
+        argv = [binary, '--capture', str(output / (name + '.png')),
+                '--state-file', str(self.state), '--quit-after', '8000']
+        argv += ['--demo'] if command is None else ['--', *command]
+        self.process = subprocess.Popen(argv, stdout=self.log, stderr=subprocess.STDOUT)
+        deadline = time.monotonic() + 6
+        self.window = None
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                raise RuntimeError(f'{name}: exited before window opened')
+            try:
+                windows = xd('search', '--pid', self.process.pid, '--name', 'Cardputer Zero Terminal').splitlines()
+                if windows:
+                    self.window = windows[0]
+                    break
+            except subprocess.CalledProcessError:
+                pass
+            time.sleep(0.025)
+        if self.window is None:
+            self.process.terminate()
+            raise RuntimeError(f'{name}: no window')
+        xd('windowfocus', '--sync', self.window)
+        time.sleep(0.5)  # allow font loading, callback installation and first PTY output
+
+    def key(self, key):
+        xd('key', '--delay', '30', key)
+        time.sleep(0.06)
+
+    def fn(self, key):
+        edge('Alt_R', True)
+        self.key(key)
+        edge('Alt_R', False)
+        time.sleep(0.06)
+
+    def click(self, x, y, hold=0):
+        xd('mousemove', '--window', self.window, x, y)
+        xd('mousedown', '1')
+        time.sleep(hold or 0.05)
+        xd('mouseup', '1')
+        time.sleep(0.06)
+
+    def end(self, quit=True):
+        if quit and self.process.poll() is None:
+            self.fn('Escape')
+        try:
+            code = self.process.wait(timeout=9)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            raise RuntimeError(f'{self.name}: app did not stop')
+        self.log.close()
+        if code != 0:
+            raise RuntimeError(f'{self.name}: app status {code}; see log')
+        state = json.loads(self.state.read_text())
+        assert (state['terminal_columns'], state['terminal_rows']) == (80, 25), state
+        return state
+
+
+def check(name, function):
+    function()
+    print(f'PASS {name}', flush=True)
+
+
+def default():
+    state = Run('default').end()
+    assert (state['columns'], state['rows'], state['follow']) == (50, 15, True), state
+
+
+def toggle_hold():
+    run = Run('toggle-hold')
+    edge('Alt_R', True)
+    edge('q', True)
+    time.sleep(1.15)  # includes X server autorepeat; only first Q may toggle
+    edge('q', False)
+    edge('Alt_R', False)
+    run.key('a')
+    time.sleep(0.2)
+    state = run.end()
+    assert state['follow'] is False, state
+
+
+def pan_hold():
+    run = Run('pan-hold')
+    edge('Alt_R', True)
+    edge('d', True)
+    time.sleep(0.15)
+    edge('Alt_R', False)  # Fn released before pan key; held route must be retained
+    time.sleep(1.0)
+    edge('d', False)
+    run.key('a')
+    state = run.end()
+    assert state['follow'] is False and state['x'] >= 2, state
+    assert (state['cursor_col'], state['cursor_row']) == (21, 22), state
+
+
+def zoom_preserves_manual():
+    run = Run('zoom-manual')
+    run.fn('q')
+    run.fn('d')
+    run.fn('d')
+    run.fn('w')
+    run.fn('i')
+    run.fn('i')
+    run.fn('u')
+    run.fn('u')
+    state = run.end()
+    assert (state['columns'], state['rows'], state['x'], state['y'], state['follow']) == (50, 15, 2, 9, False), state
+
+
+def large_manual():
+    run = Run('large-manual')
+    run.fn('q')
+    run.fn('i')
+    run.fn('i')
+    state = run.end()
+    assert (state['columns'], state['rows'], state['y'], state['follow']) == (40, 12, 10, False), state
+
+
+def virtual_keys():
+    run = Run('virtual-keys')
+    run.click(33, 365)  # Fn latch
+    run.click(90, 267)  # Q
+    run.click(33, 365)
+    run.click(489, 267)  # I
+    run.click(33, 365)
+    run.click(147, 267, hold=0.75)  # W + local timer repeat
+    state = run.end()
+    assert (state['columns'], state['rows'], state['follow']) == (40, 12, False), state
+    assert state['y'] <= 7, state
+
+
+def pty_keys():
+    result = output / 'pty-input.bin'
+    expected = b'ab\x1b[A\x1b[D\x1b[B\x1b[C\x1b\x03'
+    script = ('import os,tty; tty.setraw(0); data=b""\n'
+              f'while len(data)<{len(expected)}: data+=os.read(0,64)\n'
+              f'open({str(result)!r},"wb").write(data)\n')
+    run = Run('pty-keys', ['python3', '-c', script])
+    # Local controls must not leak characters or media events into the PTY.
+    run.fn('q')
+    run.fn('d')
+    run.fn('i')
+    run.fn('u')
+    xd('type', '--delay', '60', 'ab')
+    time.sleep(0.15)
+    for key in ['f', 'z', 'x', 'c']:
+        run.fn(key)
+    run.key('Escape')
+    run.key('ctrl+c')
+    run.end(quit=False)
+    actual = result.read_bytes()
+    assert actual == expected, (actual, expected)
+
+
+def pty_size():
+    first, second = output / 'size-before.txt', output / 'size-after.txt'
+    script = (f'stty size > {shlex.quote(str(first))}; '
+              f'read -r line; stty size > {shlex.quote(str(second))}')
+    run = Run('pty-size', ['/bin/sh', '-c', script])
+    run.fn('i')
+    run.fn('d')
+    run.fn('s')
+    run.fn('u')
+    run.key('Return')
+    run.end(quit=False)
+    assert first.read_text().strip() == second.read_text().strip() == '25 80'
+
+
+def interrupt():
+    result = output / 'interrupt.txt'
+    script = f'trap "echo CTRL_C_OK > {shlex.quote(str(result))}; exit 0" INT; sleep 30'
+    run = Run('interrupt', ['/bin/sh', '-c', script])
+    run.key('ctrl+c')
+    run.end(quit=False)
+    assert result.read_text().strip() == 'CTRL_C_OK'
+
+
+def pty_modifiers():
+    result = output / 'pty-modifiers.bin'
+    expected = b'\x1ba\x1b[1;3A\x1b[1;5C\x1b[1;2D'
+    script = ('import os,tty; tty.setraw(0); data=b""\n'
+              f'while len(data)<{len(expected)}: data+=os.read(0,64)\n'
+              f'open({str(result)!r},"wb").write(data)\n')
+    run = Run('pty-modifiers', ['python3', '-c', script])
+    run.key('alt+a')
+    for modifier, key in [('Alt_L', 'f'), ('Control_L', 'c'), ('Shift_L', 'z')]:
+        edge(modifier, True)
+        run.fn(key)
+        edge(modifier, False)
+    run.end(quit=False)
+    assert result.read_bytes() == expected, (result.read_bytes(), expected)
+
+
+def editor():
+    if shutil.which('vim') is None:
+        raise RuntimeError('vim required for the editor integration check')
+    result = output / 'vim-edited.txt'
+    if result.exists():
+        result.unlink()
+    run = Run('vim-editor', ['vim', '-u', 'NONE', '-n', str(result)])
+    run.fn('i')
+    run.fn('d')
+    run.fn('u')
+    xd('type', '--delay', '70', 'ihello terminal')
+    run.key('Escape')
+    xd('type', '--delay', '70', ':wq')
+    run.key('Return')
+    run.end(quit=False)
+    assert result.read_text() == 'hello terminal\n'
+
+
+def manual_output():
+    script = ('import os,tty,time; tty.setraw(0); '
+              'os.write(1,b"\\x1b[2J\\x1b[HREADY"); os.read(0,1); '
+              'os.write(1,b"\\x1b[25;80HZ"); time.sleep(3)')
+    run = Run('manual-output', ['python3', '-c', script])
+    run.fn('q')
+    run.key('a')
+    time.sleep(0.3)
+    state = run.end()
+    assert (state['follow'], state['x'], state['y']) == (False, 0, 0), state
+    assert (state['cursor_col'], state['cursor_row']) == (79, 24), state
+
+
+passed = 0
+for name, function in [('default', default), ('toggle ignores repeat', toggle_hold),
+                       ('pan repeat and Fn release order', pan_hold),
+                       ('zoom preserves manual top-left', zoom_preserves_manual),
+                       ('large selection is idempotent', large_manual),
+                       ('clickable virtual keyboard', virtual_keys),
+                       ('real PTY key bytes / local isolation', pty_keys),
+                       ('PTY size remains 25 80', pty_size),
+                       ('Ctrl+C interrupts foreground process', interrupt),
+                       ('real Alt Ctrl Shift are preserved', pty_modifiers),
+                       ('Vim full-screen edit and save', editor),
+                       ('manual mode survives typing and new output', manual_output)]:
+    if not args.only or args.only in name:
+        check(name, function)
+        passed += 1
+print(f'{passed} simulator integration checks passed', flush=True)

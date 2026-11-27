@@ -1,0 +1,217 @@
+#include "model/terminal_model.h"
+#include "model/terminal_viewport.h"
+
+#include <climits>
+#include <functional>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+using terminal::TerminalModel;
+using terminal::Viewport;
+using terminal::ViewportMode;
+
+namespace {
+void check(bool condition, const std::string& message) {
+    if (!condition) throw std::runtime_error(message);
+}
+void position(const Viewport& viewport, int x, int y) {
+    check(viewport.x() == x && viewport.y() == y,
+        "viewport position expected " + std::to_string(x) + "," + std::to_string(y) +
+        " got " + std::to_string(viewport.x()) + "," + std::to_string(viewport.y()));
+}
+void rgb(VTermColor color, int red, int green, int blue) {
+    check(VTERM_COLOR_IS_RGB(&color), "colour must be normalized RGB");
+    check(color.rgb.red == red && color.rgb.green == green && color.rgb.blue == blue,
+        "unexpected RGB value");
+}
+void cursor(const TerminalModel& model, int row, int col) {
+    check(model.cursor().row == row && model.cursor().col == col, "unexpected cursor position");
+}
+}
+
+int main() {
+    const std::vector<std::pair<std::string, std::function<void()>>> tests{
+        {"viewport defaults and compact margins", [] {
+            Viewport view;
+            position(view, 0, 0);
+            check(view.following() && view.mode() == ViewportMode::Compact50x15, "compact following default");
+            check(view.columns() == 50 && view.rows() == 15 && view.cell_width() == 6 && view.cell_height() == 10,
+                "compact dimensions");
+            view.follow_cursor(44, 12); position(view, 0, 0);
+            view.follow_cursor(45, 13); position(view, 1, 1);
+            view.follow_cursor(60, 20); position(view, 16, 8);
+            view.follow_cursor(25, 11); position(view, 16, 8); // not continuously centered
+            view.follow_cursor(18, 9); position(view, 13, 7);
+        }},
+        {"viewport clamps every edge and extreme pan delta", [] {
+            Viewport view;
+            view.follow_cursor(79, 24); position(view, 30, 10);
+            view.follow_cursor(0, 0); position(view, 0, 0);
+            view.pan(INT_MAX, INT_MAX); position(view, 30, 10);
+            check(!view.following(), "pan disables follow");
+            view.pan(INT_MIN, INT_MIN); position(view, 0, 0);
+            view.pan(0, 0); check(!view.following(), "zero pan is still manual");
+        }},
+        {"manual mode and no implicit resume", [] {
+            TerminalModel model;
+            Viewport view;
+            view.pan(10, 5);
+            model.feed("\x1b[25;80H");
+            view.follow_cursor(model.cursor().col, model.cursor().row, model.cursor_visible());
+            position(view, 10, 5);
+            model.send_text("normal typing");
+            model.feed("\x1b[Hupdated\x1b[25;80H");
+            view.follow_cursor(model.cursor().col, model.cursor().row);
+            position(view, 10, 5);
+            check(!view.following() && model.cell(0, 0).chars[0] == 'u', "manual content keeps updating");
+            view.toggle_follow(); position(view, 10, 5);
+            view.follow_cursor(79, 24); position(view, 30, 10);
+            view.toggle_follow(); view.follow_cursor(0, 0); position(view, 30, 10);
+        }},
+        {"zoom preserves manual origin and follow state", [] {
+            Viewport view;
+            view.pan(20, 8);
+            view.set_mode(ViewportMode::Large40x12);
+            position(view, 20, 8);
+            check(!view.following(), "zoom must not resume follow");
+            check(view.columns() == 40 && view.rows() == 12 && view.cell_width() == 8 && view.cell_height() == 13,
+                "large dimensions");
+            view.pan(100, 100); position(view, 40, 13);
+            view.set_mode(ViewportMode::Compact50x15); position(view, 30, 10);
+            view.set_mode(ViewportMode::Compact50x15); position(view, 30, 10);
+            view.toggle_follow();
+            view.set_mode(ViewportMode::Large40x12);
+            check(view.following(), "following survives zoom");
+            view.follow_cursor(79, 24); position(view, 40, 13);
+            view.follow_cursor(35, 14); position(view, 31, 12);
+        }},
+        {"large margins and hidden cursor suppress follow", [] {
+            Viewport view;
+            view.set_mode(ViewportMode::Large40x12);
+            view.follow_cursor(35, 9); position(view, 0, 0);
+            view.follow_cursor(36, 10); position(view, 1, 1);
+            view.follow_cursor(79, 24, false); position(view, 1, 1);
+            view.follow_cursor(INT_MAX, INT_MAX); position(view, 40, 13);
+            view.follow_cursor(INT_MIN, INT_MIN); position(view, 0, 0);
+        }},
+        {"cursor visibility and batched final position", [] {
+            TerminalModel model;
+            Viewport view;
+            check(model.cursor_visible(), "cursor initially visible");
+            model.feed("\x1b[?25l\x1b[25;80H");
+            check(!model.cursor_visible(), "DEC hide cursor");
+            view.follow_cursor(model.cursor().col, model.cursor().row, model.cursor_visible());
+            position(view, 0, 0);
+            model.feed("\x1b[?25h\x1b[25;80H\x1b[1;1H");
+            check(model.cursor_visible(), "DEC show cursor");
+            view.follow_cursor(model.cursor().col, model.cursor().row, model.cursor_visible());
+            position(view, 0, 0);
+            cursor(model, 0, 0);
+        }},
+        {"ANSI movement erase and revisions", [] {
+            TerminalModel model;
+            const auto before = model.revision();
+            model.feed("abc\x1b[2;3HZ");
+            check(model.cell(0, 0).chars[0] == 'a' && model.cell(1, 2).chars[0] == 'Z', "ANSI cursor write");
+            cursor(model, 1, 3);
+            check(model.revision() > before, "revision advances on output");
+            model.feed("\x1b[1;2H\x1b[K");
+            check(model.cell(0, 0).chars[0] == 'a' && model.cell(0, 1).chars[0] == 0, "erase line tail");
+            model.feed("\x1b[2J\x1b[999;999H");
+            check(model.cell(1, 2).chars[0] == 0, "erase screen");
+            cursor(model, 24, 79);
+            const auto clean = model.revision();
+            model.flush_damage(); model.feed("");
+            check(model.revision() == clean, "clean flush must not manufacture damage");
+            bool threw = false;
+            try { model.cell(25, 0); } catch (const std::out_of_range&) { threw = true; }
+            check(threw, "out-of-range cell guarded");
+        }},
+        {"indexed and truecolour SGR with attributes", [] {
+            TerminalModel model;
+            const auto blank = model.cell(0, 0);
+            rgb(blank.fg, 224, 224, 224); rgb(blank.bg, 0, 0, 0);
+            check(VTERM_COLOR_IS_DEFAULT_FG(&blank.fg) && VTERM_COLOR_IS_DEFAULT_BG(&blank.bg), "default flags preserved");
+            model.feed("\x1b[38;5;196;48;5;21;1;3;4;7mX\x1b[0m"
+                       "\x1b[38;2;12;34;56;48;2;78;90;123mY\x1b[0mZ");
+            const auto x = model.cell(0, 0), y = model.cell(0, 1), z = model.cell(0, 2);
+            rgb(x.fg, 255, 0, 0); rgb(x.bg, 0, 0, 255);
+            check(x.attrs.bold && x.attrs.italic && x.attrs.underline && x.attrs.reverse, "SGR attributes preserved");
+            rgb(y.fg, 12, 34, 56); rgb(y.bg, 78, 90, 123);
+            check(!y.attrs.reverse && !y.attrs.bold, "SGR reset");
+            rgb(z.fg, 224, 224, 224); rgb(z.bg, 0, 0, 0);
+        }},
+        {"split UTF8 and combining/wide characters", [] {
+            TerminalModel model;
+            model.feed("\xe6"); model.feed("\x97"); model.feed("\xa5");
+            check(model.cell(0, 0).chars[0] == 0x65e5 && model.cell(0, 0).width == 2, "split Japanese glyph");
+            check(model.cell(0, 1).chars[0] == UINT32_MAX, "wide continuation");
+            model.feed("e\xcc"); model.feed("\x81");
+            const auto combining = model.cell(0, 2);
+            check(combining.chars[0] == 'e' && combining.chars[1] == 0x301, "combining acute");
+            model.feed("\xf0\x9f"); model.feed("\x98\x80");
+            check(model.cell(0, 3).chars[0] == 0x1f600, "split supplementary Unicode");
+        }},
+        {"alternate screen restoration", [] {
+            TerminalModel model;
+            model.feed("PRIMARY\x1b[3;4H\x1b[?1049h\x1b[HALT");
+            check(model.alternate_screen(), "alternate enabled");
+            check(model.cell(0, 0).chars[0] == 'A', "alternate content");
+            model.feed("\x1b[?1049l");
+            check(!model.alternate_screen(), "alternate disabled");
+            check(model.cell(0, 0).chars[0] == 'P' && model.cell(0, 6).chars[0] == 'Y', "primary restored");
+            cursor(model, 2, 3);
+        }},
+        {"fixed 80x25 wrap scroll and size replies", [] {
+            TerminalModel model;
+            std::string output;
+            model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            model.feed("\x1b[25;80HZQ");
+            check(model.cell(23, 79).chars[0] == 'Z' && model.cell(24, 0).chars[0] == 'Q', "80 column wrapping scroll");
+            cursor(model, 24, 1);
+            model.feed("\x1b[18t\x1b[6n");
+            check(output == "\x1b[8;25;80t\x1b[25;2R", "fixed size and position reports");
+            model.feed("\x1b[8;12;40t\x1b[18t");
+            check(output.find("\x1b[8;25;80t") != std::string::npos, "application window request cannot resize");
+        }},
+        {"terminal keys modifiers and application mode", [] {
+            TerminalModel model;
+            std::string output;
+            model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            model.send_key(VTERM_KEY_UP); check(output == "\x1b[A", "normal up"); output.clear();
+            model.feed("\x1b[?1h");
+            model.send_key(VTERM_KEY_LEFT); check(output == "\x1bOD", "application cursor left"); output.clear();
+            model.send_key(VTERM_KEY_RIGHT, VTERM_MOD_CTRL); check(output == "\x1b[1;5C", "control arrow"); output.clear();
+            model.send_key(VTERM_KEY_TAB, VTERM_MOD_SHIFT); check(output == "\x1b[Z", "shift tab"); output.clear();
+            model.send_text("cC", VTERM_MOD_CTRL); check(output == std::string(2, '\x03'), "Ctrl+C upper/lower"); output.clear();
+            model.send_text("x", VTERM_MOD_ALT); check(output == "\x1bx", "Alt prefix"); output.clear();
+            model.send_text("日本"); check(output == "日本", "UTF8 text input"); output.clear();
+            model.send_text("日", VTERM_MOD_ALT); check(output == "\x1b日", "Alt Unicode prefix"); output.clear();
+            model.send_key(VTERM_KEY_ENTER); model.send_key(VTERM_KEY_BACKSPACE);
+            check(output == "\r\x7f", "enter and DEL"); output.clear();
+            model.feed("\x1b[20h"); model.send_key(VTERM_KEY_ENTER);
+            check(output == "\r\n", "newline mode");
+        }},
+        {"split title OSC and malformed text replacement", [] {
+            TerminalModel model;
+            model.feed("\x1b]2;日本"); model.feed(" shell\x1b"); model.feed("\\");
+            check(model.title() == "日本 shell", "fragmented UTF8 OSC title");
+            std::string output;
+            model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            model.send_text(std::string("\xff" "A", 2));
+            check(output == "\xef\xbf\xbd" "A", "invalid keyboard UTF8 replaces safely");
+            model.set_output_callback({}); model.send_key(VTERM_KEY_UP);
+        }}
+    };
+    int failures = 0;
+    for (const auto& test : tests) {
+        try { test.second(); std::cout << "PASS " << test.first << '\n'; }
+        catch (const std::exception& error) {
+            ++failures; std::cerr << "FAIL " << test.first << ": " << error.what() << '\n';
+        }
+    }
+    std::cout << tests.size() - static_cast<size_t>(failures) << "/" << tests.size() << " core tests passed\n";
+    return failures ? 1 : 0;
+}

@@ -27,3 +27,8 @@ of this software and associated documentation files (the "Software"), to use,
 copy, modify, merge, publish, distribute, sublicense, and/or sell copies...
 
 (Full MIT license text must be preserved)
+
+X11 terminal bitmap fonts: 6x10.bdf and 8x13.bdf
+Source: https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html
+Public domain fonts. Share and enjoy.
+Copyright declarations are retained inside each BDF file.

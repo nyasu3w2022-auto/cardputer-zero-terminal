@@ -1,358 +1,237 @@
-/*
- * SPDX-FileCopyrightText: 2026 M5Stack Technology CO LTD
- *
- * SPDX-License-Identifier: MIT
- */
-
+/* Derived from M5Stack's CardputerZero Template. SPDX-License-Identifier: MIT */
 #include "app.h"
-
-#include "application_config.h"
 #include "asset_manager.h"
-#include "help_popup.h"
 #include "logger.h"
-#include "linux_input.h"
-#include "screenshot_service.h"
-#include "screen_manager.h"
-#include "base_viewmodel.h"
-#include "theme.h"
-#include "toast.h"
-
-#include <cstdlib>
-#include <filesystem>
-#include <memory>
+#include "pty_session.h"
+#include "terminal_input.h"
+#include "terminal_model.h"
+#include "terminal_screen.h"
+#include "terminal_viewmodel.h"
+#include "terminal_viewport.h"
+#include <chrono>
+#include <csignal>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
 #include <string>
-
+#include <vector>
 #if USE_DESKTOP
 #include "desktop_simulator_frame.h"
-#endif
-
-#if !USE_DESKTOP
+#else
 #if APP_USE_DRM
 #include "src/drivers/display/drm/lv_linux_drm.h"
 #else
 #include "src/drivers/display/fb/lv_linux_fbdev.h"
 #endif
 #endif
-
 #ifndef APP_FRAMEBUFFER_DEVICE
 #define APP_FRAMEBUFFER_DEVICE "/dev/fb0"
 #endif
-
 #ifndef APP_DRM_DEVICE
 #define APP_DRM_DEVICE "/dev/dri/card0"
 #endif
-
 #ifndef APP_DRM_CONNECTOR_ID
 #define APP_DRM_CONNECTOR_ID -1
 #endif
-
-#ifndef APP_CONFIG_FILE
-#define APP_CONFIG_FILE "template-app.conf"
+#ifndef APP_KEY_INPUT_DEVICE
+#define APP_KEY_INPUT_DEVICE ""
 #endif
 
 namespace app {
 namespace {
-
-void quit_requested_observer(lv_observer_t* observer, lv_subject_t* subject) {
-    auto* running = static_cast<bool*>(lv_observer_get_user_data(observer));
-    if (running && lv_subject_get_int(subject)) {
-        *running = false;
-    }
-}
-
-struct DarkModePersistence {
-    std::string config_path;
-    bool last_dark_mode;
+volatile std::sig_atomic_t stop_requested = 0;
+void stop_signal(int) { stop_requested = 1; }
+struct Options {
+    bool demo = false, large = false, grab = true, help = false;
+    int duration_ms = 0;
+    std::string input = APP_KEY_INPUT_DEVICE;
+    std::string framebuffer = APP_FRAMEBUFFER_DEVICE, drm = APP_DRM_DEVICE;
+    std::string capture, state_file;
+    std::vector<std::string> command;
 };
-
-std::string writable_config_path() {
-#if USE_DESKTOP
-    return APP_CONFIG_FILE;
-#else
-    if (const char* xdg_config_home = std::getenv("XDG_CONFIG_HOME")) {
-        const std::filesystem::path root(xdg_config_home);
-        if (!root.empty() && root.is_absolute()) {
-            return (root / "template-app" / "template-app.conf").string();
+void help() {
+    std::cout << "Cardputer Zero Terminal 0.1.0\n"
+        "Usage: cardputer-zero-terminal [options] [-- command [args...]]\n"
+        "  --input PATH       Explicit evdev keyboard (auto-detect by default)\n"
+        "  --no-grab          Do not exclusively grab keyboard (media keys may leak)\n"
+        "  --large            Start in 40x12 mode (default: 50x15)\n"
+        "  --fb PATH          Framebuffer device in fbdev builds\n"
+        "  --drm PATH         DRM device in DRM builds\n"
+        "  --demo             Deterministic ANSI demonstration, without a child shell\n"
+        "  --capture FILE     Save final native 320x170 frame as PNG\n"
+        "  --quit-after MS    Exit after duration (testing)\n"
+        "  --state-file FILE  Save final viewport/cursor state as JSON (testing)\n"
+        "  --help             Show help without opening display/input\n"
+        "Device: Fn+Q follow; Fn+W/A/S/D pan; Fn+I/U large/compact; Fn+Esc exit.\n"
+        "Desktop: hold Right Alt as Fn, or use the clickable virtual keyboard.\n"
+        "ESC alone, Ctrl+C and Fn+F/Z/X/C go to the child terminal.\n";
+}
+bool parse(int argc, char** argv, Options& result, std::string& error) {
+    for (int i=1; i<argc; ++i) {
+        const std::string arg(argv[i]);
+        if (arg == "--") {
+            for (++i; i<argc; ++i) result.command.emplace_back(argv[i]);
+            break;
         }
+        if (arg == "--help" || arg == "-h") result.help = true;
+        else if (arg == "--demo") result.demo = true;
+        else if (arg == "--large") result.large = true;
+        else if (arg == "--no-grab") result.grab = false;
+        else if (arg == "--input" || arg == "--fb" || arg == "--drm" || arg == "--capture" || arg == "--state-file" || arg == "--quit-after") {
+            if (i+1 >= argc) { error = "Missing value for " + arg; return false; }
+            const std::string value(argv[++i]);
+            if (arg == "--input") result.input = value;
+            else if (arg == "--fb") result.framebuffer = value;
+            else if (arg == "--drm") result.drm = value;
+            else if (arg == "--capture") result.capture = value;
+            else if (arg == "--state-file") result.state_file = value;
+            else {
+                try {
+                    size_t used = 0; result.duration_ms = std::stoi(value,&used);
+                    if (used != value.size() || result.duration_ms <= 0) throw std::invalid_argument("duration");
+                } catch (...) { error = "--quit-after requires a positive integer"; return false; }
+            }
+        } else { error = "Unknown option: " + arg; return false; }
     }
-    if (const char* home = std::getenv("HOME")) {
-        const std::filesystem::path root(home);
-        if (!root.empty() && root.is_absolute()) {
-            return (root / ".config" / "template-app" / "template-app.conf").string();
-        }
-    }
-    return APP_CONFIG_FILE;
-#endif
+    if (!result.capture.empty() && !result.duration_ms) result.duration_ms = 150;
+    if (result.demo && !result.command.empty()) { error = "--demo cannot be combined with a child command"; return false; }
+    return true;
+}
+std::string demo_screen() {
+    std::string bytes = "\x1b[2J\x1b[H\x1b[?25l";
+    const std::vector<std::string> rows = {
+        "Cardputer Zero Terminal - virtual 80x25",
+        "\x1b[36mABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789\x1b[0m",
+        "0O 1lI 2Z 5S 6G 8B [] {} () <> / \\ | _ - + =", "",
+        "user@cardputerzero:~$ stty size", "25 80", "", "#include <stdio.h>", "", "int main(void) {",
+        "    const char *name = \"Cardputer Zero\";",
+        "    printf(\"Hello, %s!\\n\", name);", "    return 0;", "}", "",
+        "\x1b[32mFn+Q\x1b[0m toggles cursor following (AUTO / MAN).",
+        "\x1b[32mFn+W/A/S/D\x1b[0m pans locally. The child cursor does not move.",
+        "\x1b[32mFn+I/U\x1b[0m selects 40x12 / 50x15. PTY stays 80x25.",
+        "\x1b[32mFn+F/Z/X/C\x1b[0m sends ordinary arrows to the child.",
+        "\x1b[32mFn+Esc\x1b[0m closes the app. ESC alone goes to the child.", "",
+        "The right side of this 80-column line is outside the initial viewport. 0123456789",
+        "user@cardputerzero:~$ ", "", ""
+    };
+    for (size_t r=0; r<rows.size(); ++r)
+        bytes += "\x1b[" + std::to_string(r+1) + ";1H" + rows[r];
+    return bytes + "\x1b[23;22H\x1b[?25h";
+}
 }
 
-void persist_dark_mode_observer(lv_observer_t* observer, lv_subject_t* subject) {
-    auto* persistence = static_cast<DarkModePersistence*>(lv_observer_get_user_data(observer));
-    if (!persistence) {
-        return;
-    }
-    const bool dark_mode = lv_subject_get_int(subject) != 0;
-    if (dark_mode == persistence->last_dark_mode) {
-        return;
-    }
-    persistence->last_dark_mode = dark_mode;
-
-    ApplicationConfig config;
-    config.dark_mode = dark_mode;
+int Application::run(int argc, char** argv) {
+    Options options;
     std::string error;
-    if (save_application_config(persistence->config_path, config, error)) {
-        LOG_INFO("saved config: {} (dark_mode={})",
-                 persistence->config_path,
-                 config.dark_mode ? "yes" : "no");
-    } else {
-        LOG_WARN("failed to save config {}: {}", persistence->config_path, error);
-    }
-}
-
-class ShortcutController {
-public:
-    ShortcutController(viewmodel::BaseViewModel& view_model, AssetManager& assets)
-        : view_model_(view_model),
-          toast_(std::make_unique<view::widgets::Toast>(lv_layer_top(), view_model, assets)),
-          help_popup_(std::make_unique<view::widgets::HelpPopup>(lv_layer_top(), view_model, assets)) {
-        toast_->build();
-        help_popup_->build();
-        platform::set_global_key_listener(global_key_listener, this);
-        platform::set_key_release_listener(key_release_listener, this);
-    }
-
-    ~ShortcutController() {
-        platform::clear_key_release_listener(key_release_listener, this);
-        platform::clear_global_key_listener(global_key_listener, this);
-    }
-
-private:
-    bool handle_key(uint32_t key, bool long_pressed) {
-        if (key == platform::kKeyPrintScreen) {
-            if (!long_pressed) {
-                const auto result = platform::screenshot::capture_active_screen();
-                if (result.success) {
-                    LOG_INFO("screenshot saved: {}", result.path);
-                    toast_->show_highlighted("Saved to ",
-                                             result.path,
-                                             "",
-                                             view::widgets::ToastTone::Success,
-                                             5200,
-                                             true);
-                }
-                else {
-                    LOG_WARN("screenshot failed: {}", result.error);
-                    toast_->show("Screenshot failed: " + result.error,
-                                 view::widgets::ToastTone::Error,
-                                 3200);
-                }
-            }
-            return true;
-        }
-
-        if (key == platform::kKeyHelp) {
-            if (!long_pressed) {
-                toast_->hide();
-                if (help_popup_->visible()) {
-                    help_popup_->hide();
-                }
-                else {
-                    help_popup_->show(view_model_.current_page());
-                }
-            }
-            return true;
-        }
-
-        if (help_popup_->visible()) {
-            if (key == LV_KEY_ESC && !long_pressed) {
-                help_popup_->hide();
-            }
-            return true;
-        }
-
-        const bool is_escape = key == LV_KEY_ESC;
-        const bool is_home_exit_key =
-            key == '4' &&
-            ((!long_pressed && view_model_.current_page() == model::AppPage::Apple) ||
-             (long_pressed && exit_key_pressed_ == key));
-        if (!is_escape && !is_home_exit_key) {
-            return false;
-        }
-
-        if (long_pressed) {
-            if (exit_key_pressed_ == key && exit_armed_) {
-                toast_->hide();
-                view_model_.request_quit();
-            }
-        }
-        else {
-            exit_key_pressed_ = key;
-            exit_armed_ = view_model_.current_page() == model::AppPage::Apple;
-            if (exit_armed_) {
-                toast_->show_persistent_highlighted("Hold ",
-                                                    "ESC",
-                                                    " to exit",
-                                                    view::widgets::ToastTone::Warning);
-            }
-        }
-        return true;
-    }
-
-    void handle_release(uint32_t key) {
-        if (key != exit_key_pressed_) {
-            return;
-        }
-
-        if (exit_armed_) {
-            toast_->hide();
-        } else if (key == LV_KEY_ESC &&
-                   view_model_.current_page() == model::AppPage::Butter) {
-            view_model_.show_apple_page();
-        }
-        exit_key_pressed_ = 0;
-        exit_armed_ = false;
-    }
-
-    static bool global_key_listener(uint32_t key,
-                                    const char*,
-                                    bool long_pressed,
-                                    void* user_data) {
-        auto* controller = static_cast<ShortcutController*>(user_data);
-        return controller && controller->handle_key(key, long_pressed);
-    }
-
-    static void key_release_listener(uint32_t key, const char*, void* user_data) {
-        auto* controller = static_cast<ShortcutController*>(user_data);
-        if (controller) {
-            controller->handle_release(key);
-        }
-    }
-
-    viewmodel::BaseViewModel& view_model_;
-    std::unique_ptr<view::widgets::Toast> toast_;
-    std::unique_ptr<view::widgets::HelpPopup> help_popup_;
-    uint32_t exit_key_pressed_{0};
-    bool exit_armed_{false};
-};
-
-#if !USE_DESKTOP
-lv_display_t* init_device_display() {
+    if (!parse(argc,argv,options,error)) { std::cerr << error << '\n'; help(); return 2; }
+    if (options.help) { help(); return 0; }
+    logger::Logger::init(); logger::Logger::set_tag("cp0-terminal");
+    lv_init(); stop_requested = 0;
+    std::signal(SIGINT,stop_signal); std::signal(SIGTERM,stop_signal); std::signal(SIGHUP,stop_signal);
+    AssetManager assets;
+#if USE_DESKTOP
+    DesktopSimulatorFrame frame(assets);
+    auto* display = frame.display();
+#else
 #if APP_USE_DRM
     auto* display = lv_linux_drm_create();
-    if (!display) {
-        return nullptr;
+    if (display && lv_linux_drm_set_file(display,options.drm.c_str(),APP_DRM_CONNECTOR_ID) != LV_RESULT_OK) {
+        lv_display_delete(display); display = nullptr;
     }
-
-    if (lv_linux_drm_set_file(display, APP_DRM_DEVICE, APP_DRM_CONNECTOR_ID) != LV_RESULT_OK) {
-        lv_display_delete(display);
-        return nullptr;
-    }
-
-    platform::init_key_input(display);
-    return display;
 #else
     auto* display = lv_linux_fbdev_create();
-    if (!display) {
-        return nullptr;
+    if (display && lv_linux_fbdev_set_file(display,options.framebuffer.c_str()) != LV_RESULT_OK) {
+        lv_display_delete(display); display = nullptr;
     }
-
-    if (lv_linux_fbdev_set_file(display, APP_FRAMEBUFFER_DEVICE) != LV_RESULT_OK) {
-        lv_display_delete(display);
-        return nullptr;
-    }
-
-    platform::init_key_input(display);
-    return display;
 #endif
-}
 #endif
-
-} // namespace
-
-int Application::run() {
-    logger::Logger::init();
-    logger::Logger::set_tag("template");
-
-    lv_init();
-
-    AssetManager assets;
-    for (const auto& root : assets.roots()) {
-        LOG_INFO("asset root: {}", root.string());
+    if (!display) { std::cerr << "Display initialization failed\n"; return 1; }
+    if (lv_display_get_horizontal_resolution(display) < 320 || lv_display_get_vertical_resolution(display) < 170) {
+        std::cerr << "Display must provide at least 320x170 pixels\n"; return 1;
     }
-
-    viewmodel::BaseViewModel view_model;
-    const std::string user_config_path = writable_config_path();
-    std::string loaded_config_path = APP_CONFIG_FILE;
-    if (user_config_path != APP_CONFIG_FILE) {
-        std::error_code filesystem_error;
-        if (std::filesystem::is_regular_file(user_config_path, filesystem_error)) {
-            loaded_config_path = user_config_path;
-        }
-    }
-
-    ApplicationConfig config;
-    std::string config_error;
-    if (load_application_config(loaded_config_path, config, config_error)) {
-        view_model.set_dark_mode(config.dark_mode);
-        LOG_INFO("loaded config: {} (dark_mode={})",
-                 loaded_config_path,
-                 config.dark_mode ? "yes" : "no");
-    } else {
-        LOG_WARN("failed to load config {}: {}; using defaults", loaded_config_path, config_error);
-    }
-
-#if USE_DESKTOP
-    DesktopSimulatorFrame simulator_frame(assets);
-    auto* display = simulator_frame.display();
-#else
-    auto* display = init_device_display();
-#endif
-    if (!display) {
-        LOG_ERROR("failed to initialize display");
-        return 1;
-    }
-
-    auto* standard_font = assets.load_standard_font(14);
-    view::apply_lvgl_theme(display,
-                           view_model.is_dark_mode(),
-                           standard_font ? standard_font : LV_FONT_DEFAULT);
-
-#if USE_DESKTOP
-    simulator_frame.bind_dark_mode(view_model.dark_mode_subject());
-#endif
-
-    ScreenManager screen_manager(view_model, assets);
-    screen_manager.start();
-    ShortcutController shortcuts(view_model, assets);
-
-    DarkModePersistence dark_mode_persistence{user_config_path, view_model.is_dark_mode()};
-    auto* dark_mode_observer = lv_subject_add_observer(view_model.dark_mode_subject(),
-                                                        persist_dark_mode_observer,
-                                                        &dark_mode_persistence);
-
+    terminal::TerminalModel model;
+    terminal::Viewport viewport;
+    if (options.large) viewport.set_mode(terminal::ViewportMode::Large40x12);
+    terminal::TerminalViewModel view_model(model,viewport);
+    terminal::PtySession pty;
+    terminal::TerminalEvdevInput input;
     bool running = true;
-    auto* quit_observer = lv_subject_add_observer(view_model.quit_requested_subject(),
-                                                  quit_requested_observer,
-                                                  &running);
-
-    LOG_INFO("LVGL app started at {}x{}", lv_display_get_horizontal_resolution(display),
-             lv_display_get_vertical_resolution(display));
-    while (running
+    std::string warning;
+    bool fatal_error = false;
+    const auto callback = [&](const terminal::TerminalInputEvent& event) {
+        if (view_model.handle(event)) running = false;
+    };
 #if USE_DESKTOP
-           && simulator_frame.process_events()
+    frame.set_terminal_input_callback(callback);
+#else
+    if (!input.open(options.input,callback,error,options.grab)) {
+        std::cerr << "Keyboard initialization failed: " << error << '\n';
+        if (!options.demo) return 1;
+        warning = "NO INPUT";
+    }
+    if (!options.grab) warning = "NO GRAB";
 #endif
-    ) {
+    terminal::TerminalScreen screen;
+    const auto compact = assets.resolve("fonts/6x10.bdf"), large = assets.resolve("fonts/8x13.bdf");
+    if (!screen.load_fonts(compact.string(),large.string(),error)) { std::cerr << error << '\n'; return 1; }
+    if (options.demo) model.feed(demo_screen());
+    else {
+        if (!pty.start(options.command,error)) { std::cerr << error << '\n'; return 1; }
+        model.set_output_callback([&](std::string_view bytes) {
+            if (!pty.write(bytes)) {
+                warning = "PTY ERROR"; running = false; fatal_error = true;
+                std::cerr << "PTY write failed: closed transport or queue limit exceeded\n";
+            }
+        });
+    }
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    auto next_frame = start;
+    auto child_exit = Clock::time_point{};
+    while (running && !stop_requested) {
+#if USE_DESKTOP
+        if (!frame.process_events()) break;
+#else
+        input.poll();
+        if (!input.active() && !options.demo) {
+            warning = "INPUT LOST"; running = false; fatal_error = true;
+            std::cerr << "Keyboard input failed: " << input.last_error() << '\n';
+        }
+#endif
+        if (!options.demo) {
+            const auto bytes = pty.poll();
+            if (!bytes.empty()) model.feed(bytes);
+            if (!pty.running()) {
+                if (child_exit == Clock::time_point{}) child_exit = Clock::now();
+                if (pty.eof() || Clock::now()-child_exit > std::chrono::milliseconds(250)) running = false;
+            }
+        }
+        const auto now = Clock::now();
+        if (now >= next_frame || !running) {
+            model.flush_damage(); view_model.update_follow();
+            const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now-start).count();
+            screen.render(model,viewport,(elapsed/500)%2 == 0,warning);
+            next_frame = now + std::chrono::milliseconds(33);
+        }
         lv_timer_handler();
+        if (options.duration_ms && now-start >= std::chrono::milliseconds(options.duration_ms)) break;
         lv_delay_ms(5);
     }
-
-    if (quit_observer) {
-        lv_observer_remove(quit_observer);
+    model.flush_damage(); view_model.update_follow(); screen.render(model,viewport,true,warning);
+    int result = fatal_error ? 1 : 0;
+    if (!options.capture.empty() && !screen.save_png(options.capture,error)) { std::cerr << error << '\n'; result = 1; }
+    if (!options.state_file.empty()) {
+        std::ofstream state(options.state_file);
+        const auto cursor = model.cursor();
+        state << "{\"terminal_columns\":80,\"terminal_rows\":25,\"columns\":" << viewport.columns()
+            << ",\"rows\":" << viewport.rows() << ",\"x\":" << viewport.x() << ",\"y\":" << viewport.y()
+            << ",\"follow\":" << (viewport.following()?"true":"false") << ",\"cursor_col\":" << cursor.col
+            << ",\"cursor_row\":" << cursor.row << "}\n";
+        if (!state) { std::cerr << "Could not write state file\n"; result = 1; }
     }
-    if (dark_mode_observer) {
-        lv_observer_remove(dark_mode_observer);
-    }
-
-    return 0;
+    model.set_output_callback({}); input.close();
+    if (!options.demo && !pty.running() && pty.exit_code() != 0 && result == 0) result = pty.exit_code();
+    pty.stop();
+    return result;
 }
-
 } // namespace app

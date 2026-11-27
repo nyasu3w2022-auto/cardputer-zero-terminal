@@ -9,9 +9,11 @@
 #if USE_DESKTOP
 
 #include "lvgl.h"
+#include "terminal_input.h"
 
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 struct SDL_Renderer;
@@ -40,6 +42,7 @@ public:
     lv_display_t* display() const;
     bool process_events();
     void bind_dark_mode(lv_subject_t* dark_mode_subject);
+    void set_terminal_input_callback(terminal::InputCallback callback);
 
 private:
     static void flush_cb(lv_display_t* display, const lv_area_t* area, uint8_t* px_map);
@@ -52,10 +55,25 @@ private:
     bool load_shell_textures(const AssetManager& assets);
     SDL_Texture* load_png_texture(const char* path);
     void handle_event(const SDL_Event& event, bool& running);
+    void handle_terminal_key(const SDL_Event& event);
     void update_pointer(int32_t window_x, int32_t window_y, bool pressed);
     void emit_physical_key(int32_t sdl_key, bool pressed);
     void render();
     void set_dark_mode(bool dark_mode);
+
+    struct TerminalPress {
+        terminal::TerminalInputEvent event{};
+        bool emit{false};
+        bool suppress_text{false};
+        std::string suppressed_text;
+    };
+    terminal::InputCallback terminal_input_callback_;
+    std::unordered_map<int32_t, TerminalPress> terminal_pressed_keys_;
+    std::string terminal_suppressed_text_;
+    uint16_t terminal_sdl_modifiers_{0};
+    uint16_t terminal_held_modifiers_{0};
+    bool terminal_fn_pressed_{false};
+    bool suppress_terminal_text_{false};
 
     SDL_Window* window_{nullptr};
     SDL_Renderer* renderer_{nullptr};

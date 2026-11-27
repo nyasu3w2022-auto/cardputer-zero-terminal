@@ -148,3 +148,10 @@ temp/
 
 # TODOS
 TODO
+
+# Python integration tests
+__pycache__/
+*.py[cod]
+
+# Preserve the original upstream vendored build recipe for provenance.
+!third_party/libvterm/Makefile

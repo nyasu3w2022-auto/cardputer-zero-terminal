@@ -13,10 +13,12 @@
 
 #include <SDL_keycode.h>
 #include <SDL_render.h>
+#include <SDL_timer.h>
 
 #include <array>
 #include <cstddef>
 #include <string>
+#include <utility>
 
 namespace app {
 namespace {
@@ -372,6 +374,29 @@ void DesktopVirtualKeypad::read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
 
 bool DesktopVirtualKeypad::handle_pointer(int32_t x, int32_t y, bool pressed) {
     const auto hit = key_at(x, y);
+    if (terminal_input_callback_) {
+        if (pressed) {
+            pressed_key_ = hit;
+            pointer_repeat_active_ = false;
+            pointer_terminal_dispatched_ = false;
+            if (hit >= 0) {
+                const auto kind = kKeys[static_cast<size_t>(hit)].kind;
+                // Modifier buttons remain click-to-latch, as in the demo UI.
+                if (kind == KeyKind::Character || kind == KeyKind::Backspace ||
+                    kind == KeyKind::Enter || kind == KeyKind::Escape || kind == KeyKind::Tab) {
+                    pointer_terminal_dispatched_ = true;
+                    handle_key(static_cast<uint8_t>(hit));
+                }
+            }
+            return hit >= 0;
+        }
+        const bool activated = pressed_key_ >= 0 && pressed_key_ == hit;
+        if (activated && !pointer_terminal_dispatched_) handle_key(static_cast<uint8_t>(hit));
+        pressed_key_ = -1;
+        pointer_terminal_dispatched_ = false;
+        pointer_repeat_active_ = false;
+        return activated || hit >= 0;
+    }
     if (pressed) {
         pressed_key_ = hit;
         if (hit == kEscapeKeyIndex) {
@@ -409,6 +434,13 @@ void DesktopVirtualKeypad::handle_key(uint8_t key_index) {
     }
 
     const auto& key = kKeys[key_index];
+    if (terminal_input_callback_ &&
+        (key.kind == KeyKind::Character || key.kind == KeyKind::Backspace ||
+         key.kind == KeyKind::Enter || key.kind == KeyKind::Escape || key.kind == KeyKind::Tab)) {
+        emit_terminal_key(key_index);
+        clear_one_shot_modifiers();
+        return;
+    }
     const auto mode_name = [this]() {
         switch (mode_) {
             case Mode::Base:
@@ -515,6 +547,138 @@ void DesktopVirtualKeypad::handle_key(uint8_t key_index) {
                  alt_active_);
     }
     clear_one_shot_modifiers();
+}
+
+void DesktopVirtualKeypad::set_terminal_input_callback(terminal::InputCallback callback) {
+    // Finish an old demo press before switching away from its LVGL input route.
+    if (pending_key_ != 0) emit_key_state(pending_key_, false);
+    terminal_input_callback_ = std::move(callback);
+    pressed_key_ = -1;
+    held_pointer_key_ = 0;
+    pointer_terminal_dispatched_ = false;
+    pointer_repeat_active_ = false;
+    physical_modifiers_ = VTERM_MOD_NONE;
+    physical_fn_active_ = false;
+    clear_one_shot_modifiers();
+}
+
+VTermModifier DesktopVirtualKeypad::terminal_modifiers() const {
+    int modifiers = physical_modifiers_;
+    if (mode_ == Mode::Shift) modifiers |= VTERM_MOD_SHIFT;
+    if (ctrl_active_) modifiers |= VTERM_MOD_CTRL;
+    if (alt_active_) modifiers |= VTERM_MOD_ALT;
+    return static_cast<VTermModifier>(modifiers);
+}
+
+std::string DesktopVirtualKeypad::terminal_text(std::string text) const {
+    // SDL owns Unicode/IME composition; only transform ASCII for the UI latches.
+    for (auto& character : text) {
+        if (mode_ == Mode::Shift && character >= 'a' && character <= 'z') {
+            character = static_cast<char>(character - 'a' + 'A');
+        }
+        else if (mode_ == Mode::Sym) {
+            const char base = character >= 'A' && character <= 'Z'
+                                  ? static_cast<char>(character - 'A' + 'a') : character;
+            for (const auto& key : kKeys) {
+                if (key.kind == KeyKind::Character && key.base == base && key.sym != 0) {
+                    character = key.sym;
+                    break;
+                }
+            }
+        }
+    }
+    return text;
+}
+
+bool DesktopVirtualKeypad::make_fn_event(uint32_t key, VTermModifier modifiers,
+                                        terminal::TerminalInputEvent& event) {
+    using terminal::LocalAction;
+    using Kind = terminal::TerminalInputEvent::Kind;
+    event = {};
+    event.kind = Kind::Local;
+    event.modifiers = modifiers;
+    switch (key) {
+        case SDLK_q: event.action = LocalAction::ToggleFollow; return true;
+        case SDLK_w: event.action = LocalAction::PanUp; return true;
+        case SDLK_a: event.action = LocalAction::PanLeft; return true;
+        case SDLK_s: event.action = LocalAction::PanDown; return true;
+        case SDLK_d: event.action = LocalAction::PanRight; return true;
+        case SDLK_i: event.action = LocalAction::ZoomIn; return true;
+        case SDLK_u: event.action = LocalAction::ZoomOut; return true;
+        case SDLK_ESCAPE: event.action = LocalAction::Quit; return true;
+        default: break;
+    }
+    event.kind = Kind::Key;
+    switch (key) {
+        case SDLK_f: event.key = VTERM_KEY_UP; return true;
+        case SDLK_z: event.key = VTERM_KEY_LEFT; return true;
+        case SDLK_x: event.key = VTERM_KEY_DOWN; return true;
+        case SDLK_c: event.key = VTERM_KEY_RIGHT; return true;
+        case SDLK_BACKSPACE: event.key = VTERM_KEY_DEL; return true;
+        case SDLK_k: event.key = VTERM_KEY_HOME; return true;
+        case SDLK_l: event.key = VTERM_KEY_PAGEUP; return true;
+        case SDLK_b: event.key = VTERM_KEY_INS; return true;
+        case SDLK_n: event.key = VTERM_KEY_END; return true;
+        case SDLK_m: event.key = VTERM_KEY_PAGEDOWN; return true;
+        case SDLK_o: event.key = static_cast<VTermKey>(VTERM_KEY_FUNCTION(11)); return true;
+        case SDLK_p: event.key = static_cast<VTermKey>(VTERM_KEY_FUNCTION(12)); return true;
+        case SDLK_0: event.key = static_cast<VTermKey>(VTERM_KEY_FUNCTION(10)); return true;
+        default:
+            if (key >= SDLK_1 && key <= SDLK_9) {
+                event.key = static_cast<VTermKey>(VTERM_KEY_FUNCTION(key - SDLK_1 + 1));
+                return true;
+            }
+            return false; // Unmapped Fn chords never leak text to the child.
+    }
+}
+
+void DesktopVirtualKeypad::emit_terminal_key(uint8_t key_index) {
+    const auto& key = kKeys[key_index];
+    terminal::TerminalInputEvent event{};
+    event.modifiers = terminal_modifiers();
+    event.kind = terminal::TerminalInputEvent::Kind::Key;
+    if ((fn_active_ || physical_fn_active_) && (key.kind == KeyKind::Character || key.kind == KeyKind::Escape ||
+                       key.kind == KeyKind::Backspace)) {
+        const uint32_t base = key.kind == KeyKind::Escape ? static_cast<uint32_t>(SDLK_ESCAPE) :
+                              key.kind == KeyKind::Backspace ? static_cast<uint32_t>(SDLK_BACKSPACE) :
+                              static_cast<uint32_t>(static_cast<uint8_t>(key.base));
+        if (!make_fn_event(base, event.modifiers, event)) return;
+    }
+    else {
+        switch (key.kind) {
+            case KeyKind::Backspace: event.key = VTERM_KEY_BACKSPACE; break;
+            case KeyKind::Enter: event.key = VTERM_KEY_ENTER; break;
+            case KeyKind::Escape: event.key = VTERM_KEY_ESCAPE; break;
+            case KeyKind::Tab: event.key = VTERM_KEY_TAB; break;
+            case KeyKind::Character:
+                if (mode_ == Mode::Sym && key.sym == 0) return;
+                event.kind = terminal::TerminalInputEvent::Kind::Text;
+                event.text = terminal_text(std::string(1, key.base));
+                if (mode_ == Mode::Base && (physical_modifiers_ & VTERM_MOD_SHIFT) &&
+                    key.base >= 'a' && key.base <= 'z') {
+                    event.text[0] = static_cast<char>(key.base - 'a' + 'A');
+                }
+                break;
+            default: return;
+        }
+    }
+    if (event.kind == terminal::TerminalInputEvent::Kind::Local &&
+        (event.action == terminal::LocalAction::PanUp || event.action == terminal::LocalAction::PanLeft ||
+         event.action == terminal::LocalAction::PanDown || event.action == terminal::LocalAction::PanRight)) {
+        pointer_repeat_event_ = event;
+        pointer_repeat_at_ = SDL_GetTicks() + 400;
+        pointer_repeat_active_ = pressed_key_ >= 0;
+    }
+    terminal_input_callback_(event);
+}
+
+void DesktopVirtualKeypad::poll_terminal_repeat() {
+    if (!terminal_input_callback_ || !pointer_repeat_active_) return;
+    const auto now = SDL_GetTicks();
+    if (static_cast<int32_t>(now - pointer_repeat_at_) >= 0) {
+        pointer_repeat_at_ = now + 60;
+        terminal_input_callback_(pointer_repeat_event_);
+    }
 }
 
 void DesktopVirtualKeypad::emit_key(uint32_t key) {
