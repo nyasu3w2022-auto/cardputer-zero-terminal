@@ -6,7 +6,7 @@
 
 cmake_minimum_required(VERSION 3.31)
 
-project(zrterm VERSION 0.1.4 LANGUAGES C CXX)
+project(zrterm VERSION 0.1.5 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -474,6 +474,26 @@ target_link_libraries(${PROJECT_NAME}_view
         ${PROJECT_NAME}_model
 )
 
+if(USE_DESKTOP)
+    set(TERMINAL_FREETYPE_TARGET Freetype::Freetype)
+else()
+    set(TERMINAL_FREETYPE_TARGET CM0::Freetype)
+endif()
+target_link_libraries(${PROJECT_NAME}_view PUBLIC ${TERMINAL_FREETYPE_TARGET})
+
+if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
+    add_executable(test_system_font tests/test_system_font.cpp
+        src/view/widgets/system_font_fallback.cpp)
+    target_include_directories(test_system_font PRIVATE src/view/widgets)
+    target_link_libraries(test_system_font PRIVATE ${TERMINAL_FREETYPE_TARGET})
+    add_test(NAME system_font_fallback COMMAND test_system_font)
+
+    add_executable(test_terminal_rendering tests/test_terminal_rendering.cpp)
+    target_compile_definitions(test_terminal_rendering PRIVATE FONT_ROOT="${PROJECT_SOURCE_DIR}/assets/fonts")
+    target_link_libraries(test_terminal_rendering PRIVATE ${PROJECT_NAME}_view)
+    add_test(NAME terminal_rendering COMMAND test_terminal_rendering)
+endif()
+
 # ====================================================
 # ViewModel sources
 # ====================================================
@@ -554,6 +574,7 @@ target_include_directories(${PROJECT_NAME}_core
 target_compile_definitions(${PROJECT_NAME}_core
     PUBLIC
         APP_NAME="${APP_NAME}"
+        APP_VERSION="${PROJECT_VERSION}"
         APP_CMAKE_ASSETS_ROOT="${APP_ASSETS_ROOT}"
         APP_SOURCE_ASSETS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets"
         APP_FRAMEBUFFER_DEVICE="${APP_FRAMEBUFFER_DEVICE}"

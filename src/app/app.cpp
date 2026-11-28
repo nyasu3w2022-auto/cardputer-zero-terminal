@@ -36,6 +36,9 @@
 #ifndef APP_KEY_INPUT_DEVICE
 #define APP_KEY_INPUT_DEVICE ""
 #endif
+#ifndef APP_VERSION
+#define APP_VERSION "0.1.5"
+#endif
 
 namespace app {
 namespace {
@@ -43,14 +46,16 @@ volatile std::sig_atomic_t stop_requested = 0;
 void stop_signal(int) { stop_requested = 1; }
 struct Options {
     bool demo = false, large = false, grab = true, help = false;
+    bool japanese_demo = false, no_system_font = false;
     int duration_ms = 0;
     std::string input = APP_KEY_INPUT_DEVICE;
     std::string framebuffer = APP_FRAMEBUFFER_DEVICE, drm = APP_DRM_DEVICE;
+    std::string system_font;
     std::string capture, state_file;
     std::vector<std::string> command;
 };
 void help() {
-    std::cout << "ZRTerm 0.1.4\n"
+    std::cout << "ZRTerm " APP_VERSION "\n"
         "Usage: zrterm [options] [-- command [args...]]\n"
         "  --input PATH       Explicit evdev keyboard (auto-detect by default)\n"
         "  --no-grab          Do not exclusively grab keyboard (media keys may leak)\n"
@@ -58,6 +63,9 @@ void help() {
         "  --fb PATH          Framebuffer device in fbdev builds\n"
         "  --drm PATH         DRM device in DRM builds\n"
         "  --demo             Deterministic ANSI demonstration, without a child shell\n"
+        "  --japanese-demo    Japanese fallback comparison, without a child shell\n"
+        "  --no-system-font   Disable missing-glyph fallback (old BDF rendering)\n"
+        "  --system-font PATH Use this existing font instead of automatic Noto lookup\n"
         "  --capture FILE     Save final native 320x170 frame as PNG\n"
         "  --quit-after MS    Exit after duration (testing)\n"
         "  --state-file FILE  Save final viewport/cursor state as JSON (testing)\n"
@@ -75,9 +83,11 @@ bool parse(int argc, char** argv, Options& result, std::string& error) {
         }
         if (arg == "--help" || arg == "-h") result.help = true;
         else if (arg == "--demo") result.demo = true;
+        else if (arg == "--japanese-demo") { result.demo = true; result.japanese_demo = true; }
         else if (arg == "--large") result.large = true;
         else if (arg == "--no-grab") result.grab = false;
-        else if (arg == "--input" || arg == "--fb" || arg == "--drm" || arg == "--capture" || arg == "--state-file" || arg == "--quit-after") {
+        else if (arg == "--no-system-font") result.no_system_font = true;
+        else if (arg == "--input" || arg == "--fb" || arg == "--drm" || arg == "--capture" || arg == "--state-file" || arg == "--quit-after" || arg == "--system-font") {
             if (i+1 >= argc) { error = "Missing value for " + arg; return false; }
             const std::string value(argv[++i]);
             if (arg == "--input") result.input = value;
@@ -85,6 +95,7 @@ bool parse(int argc, char** argv, Options& result, std::string& error) {
             else if (arg == "--drm") result.drm = value;
             else if (arg == "--capture") result.capture = value;
             else if (arg == "--state-file") result.state_file = value;
+            else if (arg == "--system-font") result.system_font = value;
             else {
                 try {
                     size_t used = 0; result.duration_ms = std::stoi(value,&used);
@@ -117,6 +128,26 @@ std::string demo_screen() {
     for (size_t r=0; r<rows.size(); ++r)
         bytes += "\x1b[" + std::to_string(r+1) + ";1H" + rows[r];
     return bytes + "\x1b[23;22H\x1b[?25h";
+}
+std::string japanese_demo_screen() {
+    std::string bytes = "\x1b[2J\x1b[H\x1b[?25l";
+    const std::vector<std::string> rows = {
+        "ZRTerm - Japanese font trial",
+        "ASCII: ABC xyz 0123456789 / | [] {}",
+        "CJK: 日本語 漢字 本 語 日 字",
+        "Kana: あいうえお カキクケコ",
+        "Marks: が ぱ / か\u3099 は\u309a",
+        "Halfwidth: ｱｲｳｴｵ ｶﾞ ﾊﾟ",
+        "\x1b[36mColor: 日本語 あいうえお\x1b[0m",
+        "\x1b[1mBold: 漢字 が ぱ\x1b[0m",
+        "\x1b[4mUnderline: 日本語\x1b[0m",
+        "Detail: 鬱 龍 鷹 齋 、。！？",
+        "Fn+I/U: large/compact",
+        "Fn+Esc: exit"
+    };
+    for (size_t r=0; r<rows.size(); ++r)
+        bytes += "\x1b[" + std::to_string(r+1) + ";1H" + rows[r];
+    return bytes + "\x1b[H\x1b[?25l";
 }
 }
 
@@ -174,7 +205,12 @@ int Application::run(int argc, char** argv) {
     terminal::TerminalScreen screen;
     const auto compact = assets.resolve("fonts/6x10.bdf"), large = assets.resolve("fonts/8x13.bdf");
     if (!screen.load_fonts(compact.string(),large.string(),error)) { std::cerr << error << '\n'; return 1; }
-    if (options.demo) model.feed(demo_screen());
+    if (options.no_system_font) screen.disable_system_font();
+    else if (!screen.load_system_font(options.system_font,error)) {
+        std::cerr << "System font fallback unavailable: " << error << '\n';
+        if (warning.empty()) warning = "NO FONT";
+    } else std::cerr << "System font fallback: " << screen.system_font_description() << '\n';
+    if (options.demo) model.feed(options.japanese_demo ? japanese_demo_screen() : demo_screen());
     else {
         if (!pty.start(options.command,error)) { std::cerr << error << '\n'; return 1; }
         model.set_output_callback([&](std::string_view bytes) {

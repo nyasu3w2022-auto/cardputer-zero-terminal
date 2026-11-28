@@ -8,7 +8,7 @@ Use repository presets rather than custom build directories:
   `win32-mingw64`;
 - device presets: `cp0-native` and `cp0-cross`;
 - release workflow: `cp0-cross-package`;
-- Debian package output: `dist/<APP_DISPLAY_NAME>_<version>_<revision>_arm64.deb`.
+- Debian package output from ZRTerm v0.1.5: `dist/<PROJECT_NAME>_<version>-<revision>_arm64.deb`; earlier previews used `<APP_DISPLAY_NAME>_<version>_<revision>_arm64.deb` and remain unchanged.
 
 `cmake/cm0-package.cmake` is the installation/package contract. `app-builder.json` is the final
 upload/store contract. Neither replaces the other.
@@ -70,4 +70,3 @@ a library, grant Linux device permissions, add polkit/udev rules, or prove physi
 8. Upload destination, tool, credentials, and exact artifact are explicit.
 
 `deploy.sh` copies a package to a device and is not the package-store upload flow.
-

@@ -301,6 +301,12 @@ static const struct interval fullwidth[] = {
 
 INTERNAL int vterm_unicode_width(uint32_t codepoint)
 {
+  /* ZRTerm local fix: nonspacing marks such as U+3099/U+309A also
+   * occur in the fullwidth table. They must not advance when decoded
+   * in the same batch as their base (split batches already use width 0). */
+  if(bisearch(codepoint, combining, sizeof(combining) / sizeof(combining[0]) - 1))
+    return 0;
+
   if(bisearch(codepoint, fullwidth, sizeof(fullwidth) / sizeof(fullwidth[0]) - 1))
     return 2;
 

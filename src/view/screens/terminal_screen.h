@@ -1,6 +1,7 @@
 #pragma once
 #include "lvgl.h"
 #include "bitmap_font.h"
+#include "system_font_fallback.h"
 #include "terminal_model.h"
 #include "terminal_viewport.h"
 #include <string>
@@ -12,6 +13,9 @@ public:
     TerminalScreen();
     ~TerminalScreen();
     bool load_fonts(const std::string& compact_path, const std::string& large_path, std::string& error);
+    bool load_system_font(const std::string& path, std::string& error);
+    void disable_system_font();
+    std::string system_font_description() const;
     void render(const TerminalModel& model, const Viewport& viewport, bool blink_on, const std::string& warning = {});
     bool save_png(const std::string& path, std::string& error) const;
 private:
@@ -19,7 +23,10 @@ private:
     void fill(int x, int y, int w, int h, uint32_t color);
     void draw_glyph(const BitmapFont& font, const BitmapGlyph* glyph, int x, int y, int clip_left,
                     int clip_right, int clip_top, int clip_bottom, uint32_t color, bool bold);
+    void draw_system_glyph(const SystemGlyphMask& mask, int x, int y, int clip_left,
+                           int clip_right, int clip_top, int clip_bottom, uint32_t color);
     BitmapFont compact_font_, large_font_;
+    SystemFontFallback system_font_;
     std::vector<uint32_t> pixels_;
     lv_image_dsc_t descriptor_{};
     lv_obj_t* root_ = nullptr;

@@ -2,11 +2,11 @@
   "app_name": "ZRTerm",
   "package_name": "zrterm",
   "bin_name": "zrterm",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "80x25 virtual terminal with 50x15 and 40x12 cursor-following viewports",
   "store": {
     "summary": "80x25 terminal with a movable, cursor-following viewport",
-    "description": "ZRTerm is a native Linux terminal for Cardputer Zero. The PTY stays at 80 columns by 25 rows, while the screen shows a movable 50x15 or 40x12 viewport. Fn+Q toggles cursor following, Fn+W/A/S/D pans, and Fn+I/U selects the viewport size. AUTO and MAN use distinct status colors. Fn+F/Z/X/C sends terminal arrow keys; Ctrl+C remains terminal input; Fn+Esc exits. Uses the launching user's shell and permissions, not a root service. Commands can use the network. This preview does not yet provide Japanese/CJK glyph rendering, an IME, scrollback, tabs, or copy/paste.",
+    "description": "ZRTerm is a native Linux terminal for Cardputer Zero. The PTY stays at 80 columns by 25 rows, while the screen shows a movable 50x15 or 40x12 viewport. Fn+Q toggles cursor following, Fn+W/A/S/D pans, and Fn+I/U selects the viewport size. AUTO and MAN use distinct status colors. Fn+F/Z/X/C sends terminal arrow keys; Ctrl+C remains terminal input; Fn+Esc exits. Uses the launching user's shell and permissions, not a root service. Commands can use the network. This evaluation preview adds missing-glyph-only fallback to preinstalled system Noto CJK fonts while retaining existing bitmap glyphs. Small Japanese text and combining kana are experimental and require device evaluation. No extra Japanese font is bundled. An IME, scrollback, tabs, and copy/paste are not provided.",
     "categories": [
       "System Tools",
       "Development"
@@ -14,7 +14,9 @@
     "screenshots": [
       "screenshot/terminal-50x15.png",
       "screenshot/terminal-50x15-man.png",
-      "screenshot/terminal-40x12.png"
+      "screenshot/terminal-40x12.png",
+      "screenshot/terminal-japanese-trial-compact.png",
+      "screenshot/terminal-japanese-trial-large.png"
     ],
     "icon": "assets/images/zrterm.png",
     "license": "MIT",
@@ -37,12 +39,12 @@
       "ja": {
         "title": "ZRTerm",
         "summary": "80×25の仮想画面を、移動・カーソル追従する表示窓で使うターミナル",
-        "description": "Cardputer Zero向けのネイティブLinuxターミナルです。端末サイズは80列×25行に固定し、50×15または40×12の範囲を表示します。Fn+Qでカーソル追従、Fn+W/A/S/Dで表示範囲の移動、Fn+I/Uで表示サイズを選択します。AUTO/MANはステータス色でも区別できます。Fn+F/Z/X/Cは端末の方向キー、Ctrl+Cは端末入力、Fn+Escは終了です。起動ユーザーの権限でシェルを実行し、コマンドからネットワークを利用できます。このプレビューでは日本語/CJKの字形表示、IME、スクロールバック、タブ、コピー・貼り付けは未対応です。"
+        "description": "Cardputer Zero向けのネイティブLinuxターミナルです。端末サイズは80列×25行に固定し、50×15または40×12の範囲を表示します。Fn+Qでカーソル追従、Fn+W/A/S/Dで表示範囲の移動、Fn+I/Uで表示サイズを選択します。AUTO/MANはステータス色でも区別できます。Fn+F/Z/X/Cは端末の方向キー、Ctrl+Cは端末入力、Fn+Escは終了です。起動ユーザーの権限でシェルを実行し、コマンドからネットワークを利用できます。この評価用プレビューは、既存ビットマップの欠字だけをインストール済みのシステムNoto CJKフォントで補います。日本語の小さい字形と結合かなは試験機能で、実機での採用判断待ちです。追加の日本語フォントは同梱しません。IME、スクロールバック、タブ、コピー・貼り付けは未対応です。"
       },
       "zh-CN": {
         "title": "ZRTerm",
         "summary": "80×25虚拟终端，可移动视窗并自动跟随光标",
-        "description": "面向Cardputer Zero的原生Linux终端。PTY固定为80列×25行，屏幕显示50×15或40×12的可移动视窗。Fn+Q切换光标跟随，Fn+W/A/S/D移动视窗，Fn+I/U选择显示大小。AUTO/MAN使用不同状态栏颜色。Fn+F/Z/X/C发送终端方向键，Ctrl+C保持终端输入，Fn+Esc退出。Shell使用启动用户的权限，命令可访问网络。本预览版尚不支持日文/CJK字形显示、输入法、回滚、标签页或复制粘贴。"
+        "description": "面向Cardputer Zero的原生Linux终端。PTY固定为80列×25行，屏幕显示50×15或40×12的可移动视窗。Fn+Q切换光标跟随，Fn+W/A/S/D移动视窗，Fn+I/U选择显示大小。AUTO/MAN使用不同状态栏颜色。Fn+F/Z/X/C发送终端方向键，Ctrl+C保持终端输入，Fn+Esc退出。Shell使用启动用户的权限，命令可访问网络。本评估预览版保留现有位图字形，仅使用系统已安装的Noto CJK字体补充缺失字形。小字号日文和组合假名仍属实验功能，需在实机上评估。不附带额外日文字体。尚不支持输入法、回滚、标签页或复制粘贴。"
       }
     }
   }

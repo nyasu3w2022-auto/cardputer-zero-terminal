@@ -154,6 +154,29 @@ int main() {
             model.feed("\xf0\x9f"); model.feed("\x98\x80");
             check(model.cell(0, 3).chars[0] == 0x1f600, "split supplementary Unicode");
         }},
+        {"Japanese combining kana width is independent of receive boundaries", [] {
+            const std::string text = "か\u3099は\u309aX";
+            const auto verify = [](const TerminalModel& model) {
+                const auto voiced = model.cell(0, 0), semi = model.cell(0, 2);
+                check(voiced.width == 2 && voiced.chars[0] == 0x304b && voiced.chars[1] == 0x3099,
+                    "dakuten must remain in its base's two cells");
+                check(semi.width == 2 && semi.chars[0] == 0x306f && semi.chars[1] == 0x309a,
+                    "handakuten must remain in its base's two cells");
+                check(model.cell(0, 1).chars[0] == UINT32_MAX &&
+                      model.cell(0, 3).chars[0] == UINT32_MAX, "exactly one continuation per kana");
+                check(model.cell(0, 4).chars[0] == 'X', "combining marks must not move following ASCII");
+                cursor(model, 0, 5);
+            };
+            for (size_t split = 0; split <= text.size(); ++split) {
+                TerminalModel model;
+                model.feed(std::string_view(text).substr(0, split));
+                model.feed(std::string_view(text).substr(split));
+                verify(model);
+            }
+            TerminalModel bytewise;
+            for (const char& byte : text) bytewise.feed(std::string_view(&byte, 1));
+            verify(bytewise);
+        }},
         {"alternate screen restoration", [] {
             TerminalModel model;
             model.feed("PRIMARY\x1b[3;4H\x1b[?1049h\x1b[HALT");

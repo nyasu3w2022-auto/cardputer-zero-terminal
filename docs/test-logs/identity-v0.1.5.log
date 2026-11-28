@@ -1,0 +1,213 @@
+ZRTerm v0.1.5 evaluation preview — 2026-11-27
+Linux Debug and ARM64 Release configure/build: PASS using existing presets.
+No device installation, ARM execution, store submission, or font download.
+Japanese hardware readability/performance and adoption await the user.
+The user confirmed ordinary-user pi startup of the earlier build.
+The prior bytewise-only kana investigation missed a batch-width bug; the local libvterm fix is recorded in third_party/README.md.
+
+
+=== ctest ===
+Test project /home/ubuntu/cardputer-zero-terminal/build/linux-x86-64
+    Start 1: terminal_core
+1/6 Test #1: terminal_core ....................   Passed    0.00 sec
+    Start 2: pty_session
+2/6 Test #2: pty_session ......................   Passed    1.09 sec
+    Start 3: terminal_input
+3/6 Test #3: terminal_input ...................   Passed    0.01 sec
+    Start 4: bitmap_font
+4/6 Test #4: bitmap_font ......................   Passed    0.05 sec
+    Start 5: system_font_fallback
+5/6 Test #5: system_font_fallback .............   Passed    0.04 sec
+    Start 6: terminal_rendering
+6/6 Test #6: terminal_rendering ...............   Passed    0.13 sec
+
+100% tests passed out of 6
+
+Total Test time (real) =   1.32 sec
+
+
+=== terminal-core ===
+PASS viewport defaults and compact margins
+PASS viewport clamps every edge and extreme pan delta
+PASS manual mode and no implicit resume
+PASS zoom preserves manual origin and follow state
+PASS large margins and hidden cursor suppress follow
+PASS cursor visibility and batched final position
+PASS ANSI movement erase and revisions
+PASS indexed and truecolour SGR with attributes
+PASS split UTF8 and combining/wide characters
+PASS Japanese combining kana width is independent of receive boundaries
+PASS alternate screen restoration
+PASS fixed 80x25 wrap scroll and size replies
+PASS terminal keys modifiers and application mode
+PASS split title OSC and malformed text replacement
+14/14 core tests passed
+
+
+=== terminal-input ===
+PASS safe defaults
+PASS all Fn raw/media/scan actions
+PASS Q/zoom/quit one shot
+PASS media and USB isolation
+PASS release capture
+PASS terminal route capture
+PASS kernel repeat ownership
+PASS fallback repeat ownership
+PASS repeat timing and multikey
+PASS terminal repeat and orphans
+PASS Fn arrows versus Ctrl+C
+PASS modifiers and Caps
+PASS Caps repeat and LED
+PASS Sym punctuation and Shift lock
+PASS all v5 Sym printed symbols
+PASS Sym release and repeat capture
+PASS Sym modifiers and USB isolation
+PASS Sym libvterm output bytes
+PASS all standard keys
+PASS initial snapshot quarantine
+PASS SYN_DROPPED resync
+PASS scan consumption
+PASS invalid events and callback mutation
+PASS evdev failure cleanup
+24 input tests passed (no LVGL or input device required)
+
+
+=== system-font ===
+System font: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc [face 0: Noto Sans CJK JP]
+System font tests passed
+
+
+=== system-font-sanitized ===
+System font: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc [face 0: Noto Sans CJK JP]
+System font tests passed
+
+
+=== terminal-rendering ===
+[Info]	(0.000, +0)	 lv_init: begin lv_init.c:192
+[Warn]	(0.000, +0)	 lv_init: Object sanity checks are enabled via LV_USE_ASSERT_OBJ which makes LVGL much slower lv_init.c:330
+[Info]	(0.000, +0)	 lv_obj_create: begin lv_obj.c:237
+[Info]	(0.000, +0)	 lv_obj_create: begin lv_obj.c:237
+[Info]	(0.000, +0)	 lv_obj_create: begin lv_obj.c:237
+[Info]	(0.000, +0)	 lv_obj_create: begin lv_obj.c:237
+[Info]	(0.000, +0)	 lv_obj_create: begin lv_obj.c:237
+[Info]	(0.000, +0)	 lv_image_create: begin lv_image.c:138
+BDF wide-cursor tests passed in compact and large modes
+System font: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc [face 0: Noto Sans CJK JP]
+Japanese clipping and wide-cursor tests passed in both modes
+[Info]	(0.000, +0)	 lv_obj_create: begin lv_obj.c:237
+[Info]	(0.000, +0)	 lv_draw_sw_delete: cancel software rendering thread lv_draw_sw.c:135
+[Info]	(0.000, +0)	 render_thread_cb: ready to exit software rendering thread lv_draw_sw.c:362
+[Info]	(0.000, +0)	 render_thread_cb: exit software rendering thread lv_draw_sw.c:380
+[Info]	(0.000, +0)	 lv_draw_sw_delete: cancel software rendering thread lv_draw_sw.c:135
+[Info]	(0.000, +0)	 render_thread_cb: ready to exit software rendering thread lv_draw_sw.c:362
+[Info]	(0.000, +0)	 render_thread_cb: exit software rendering thread lv_draw_sw.c:380
+[Info]	(0.000, +0)	 lv_draw_sw_delete: cancel software rendering thread lv_draw_sw.c:135
+[Info]	(0.000, +0)	 render_thread_cb: ready to exit software rendering thread lv_draw_sw.c:362
+[Info]	(0.000, +0)	 render_thread_cb: exit software rendering thread lv_draw_sw.c:380
+[Info]	(0.000, +0)	 lv_draw_sw_delete: cancel software rendering thread lv_draw_sw.c:135
+[Info]	(0.000, +0)	 render_thread_cb: ready to exit software rendering thread lv_draw_sw.c:362
+[Info]	(0.000, +0)	 render_thread_cb: exit software rendering thread lv_draw_sw.c:380
+[Info]	(0.000, +0)	 lv_deinit: lv_deinit done lv_init.c:540
+
+
+=== japanese-rendering ===
+Using actual system font: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+PASS compact: missing Japanese replaces question marks
+PASS compact: ASCII and box drawing are byte-identical
+PASS compact: Japanese consumes two cells; next ASCII stays at column 6
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:93: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return tuple(pixel != background for pixel in image.getdata())
+PASS compact: precomposed/decomposed dakuten and handakuten glyph cells match
+PASS compact: ANSI styles preserve two-cell allocation and following ASCII
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:97: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels = set(image.getdata())
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:145: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for a, b in zip(cell(auto, 6, 0, 2).getdata(), cell(auto, 7, 0, 2).getdata())))
+PASS compact: foreground/background and reverse retain glyph alpha
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  set(cell(auto, 8, 0, 2).getdata()) == {BG} and
+PASS compact: conceal suppresses Japanese and underline covers allocated width
+PASS compact: missing explicit font is nonfatal and preserves old terminal pixels
+PASS compact: missing explicit font displays NO FONT
+PASS compact: unsupported U+10FFFF retains question-mark fallback
+PASS compact: wide glyph clips at viewport right edge without wrapping there
+PASS compact: wide glyph wraps at real PTY column 80, not viewport width
+PASS compact: explicit Noto and automatic discovery agree
+PASS compact: repeat capture and state are deterministic
+PASS large: missing Japanese replaces question marks
+PASS large: ASCII and box drawing are byte-identical
+PASS large: Japanese consumes two cells; next ASCII stays at column 6
+PASS large: precomposed/decomposed dakuten and handakuten glyph cells match
+PASS large: existing halfwidth kana are byte-identical
+PASS large: ANSI styles preserve two-cell allocation and following ASCII
+PASS large: foreground/background and reverse retain glyph alpha
+PASS large: conceal suppresses Japanese and underline covers allocated width
+PASS large: missing explicit font is nonfatal and preserves old terminal pixels
+PASS large: missing explicit font displays NO FONT
+PASS large: unsupported U+10FFFF retains question-mark fallback
+PASS large: wide glyph clips at viewport right edge without wrapping there
+PASS large: wide glyph wraps at real PTY column 80, not viewport width
+PASS large: explicit Noto and automatic discovery agree
+PASS large: repeat capture and state are deterministic
+29 Japanese rendering integration checks passed; captures: /home/ubuntu/cardputer-zero-terminal/build/japanese-rendering-tests-v0.1.5
+
+
+=== simulator ===
+PASS default
+PASS toggle ignores repeat
+PASS pan repeat and Fn release order
+PASS zoom preserves manual top-left
+PASS large selection is idempotent
+PASS clickable virtual keyboard
+PASS real PTY key bytes / local isolation
+PASS PTY size remains 25 80
+PASS Ctrl+C interrupts foreground process
+PASS real Alt Ctrl Shift are preserved
+PASS Vim full-screen edit and save
+PASS manual mode survives typing and new output
+PASS status compact AUTO colors
+PASS status compact MAN colors after Fn+Q
+PASS status compact AUTO colors after second Fn+Q
+PASS status MAN colors after Fn pan
+PASS status MAN colors survive large zoom
+PASS status large AUTO colors
+18 simulator integration checks passed
+
+
+=== old-ansi-comparison ===
+PASS v0.1.4 ANSI native pixels unchanged: compact
+PASS v0.1.4 ANSI native pixels unchanged: large
+
+
+=== store-policy ===
+Registry snapshot: 2026-11-27T19:18:44+08:00
+Official metadata blockers: 0
+Official metadata warnings: 0
+No upload, reservation, installation, or repository visibility change performed.
+
+
+=== ARM64 package verification ===
+-- app-builder/package validation passed
+test_01_control_identity (__main__.PackageIdentity.test_01_control_identity) ... ok
+test_02_no_conflicts_replaces_or_provides (__main__.PackageIdentity.test_02_no_conflicts_replaces_or_provides) ... ok
+test_03_dependencies_preserved (__main__.PackageIdentity.test_03_dependencies_preserved) ... ok
+test_04_canonical_executable (__main__.PackageIdentity.test_04_canonical_executable) ... ok
+test_05_real_aarch64_elf (__main__.PackageIdentity.test_05_real_aarch64_elf) ... ok
+test_06_embedded_help_identity (__main__.PackageIdentity.test_06_embedded_help_identity) ... ok
+test_07_no_unused_config_or_audio (__main__.PackageIdentity.test_07_no_unused_config_or_audio) ... ok
+test_08_runtime_assets_and_fonts (__main__.PackageIdentity.test_08_runtime_assets_and_fonts) ... ok
+test_09_documentation_layout (__main__.PackageIdentity.test_09_documentation_layout) ... ok
+test_10_applaunch_desktop (__main__.PackageIdentity.test_10_applaunch_desktop) ... ok
+test_11_icon_matches_repository (__main__.PackageIdentity.test_11_icon_matches_repository) ... ok
+test_12_canonical_namespace_layout (__main__.PackageIdentity.test_12_canonical_namespace_layout) ... ok
+test_13_no_service_or_maintainer_scripts (__main__.PackageIdentity.test_13_no_service_or_maintainer_scripts) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.054s
+
+OK
+Read-only archive inspection only; no package installation or ARM execution was performed.
+
+Package: zrterm; Version: 0.1.5-rev1; Architecture: arm64.
+Previous v0.1.4 DEB/source/checksums are SHA256 unchanged.
+Repacked after final documentation/log changes and rechecked before upload.

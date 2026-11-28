@@ -48,6 +48,12 @@ bool TerminalScreen::load_fonts(const std::string& compact, const std::string& l
     return compact_font_.load(compact, 6, 10, error) && large_font_.load(large, 8, 13, error);
 }
 
+bool TerminalScreen::load_system_font(const std::string& path, std::string& error) {
+    return system_font_.load(path, error);
+}
+void TerminalScreen::disable_system_font() { system_font_.disable(); }
+std::string TerminalScreen::system_font_description() const { return system_font_.description(); }
+
 void TerminalScreen::pixel(int x, int y, uint32_t color) {
     if (x >= 0 && x < kWidth && y >= 0 && y < kHeight) pixels_[y*kWidth+x] = color;
 }
@@ -72,6 +78,24 @@ void TerminalScreen::draw_glyph(const BitmapFont& font, const BitmapGlyph* glyph
     }
 }
 
+void TerminalScreen::draw_system_glyph(const SystemGlyphMask& mask, int x, int y,
+    int left, int right, int top, int bottom, uint32_t color) {
+    for (int py = std::max({y, top, 0}); py < std::min({y + mask.height, bottom, kHeight}); ++py) {
+        for (int px = std::max({x, left, 0}); px < std::min({x + mask.width, right, kWidth}); ++px) {
+            const unsigned alpha = mask.alpha[static_cast<size_t>((py-y)*mask.width+px-x)];
+            if (!alpha) continue;
+            auto& destination = pixels_[py*kWidth+px];
+            uint32_t blended = 0xff000000U;
+            for (unsigned shift : {0U, 8U, 16U}) {
+                const unsigned foreground = (color >> shift) & 255U;
+                const unsigned background = (destination >> shift) & 255U;
+                blended |= ((foreground*alpha + background*(255U-alpha) + 127U) / 255U) << shift;
+            }
+            destination = blended;
+        }
+    }
+}
+
 void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport, bool blink_on,
                             const std::string& warning) {
     std::fill(pixels_.begin(), pixels_.end(), 0xff000000U);
@@ -79,7 +103,6 @@ void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport
     const int cw = viewport.cell_width(), ch = viewport.cell_height();
     const int left = (kWidth - viewport.columns()*cw)/2;
     const int right = left + viewport.columns()*cw;
-    const int bottom = viewport.rows()*ch;
     const auto cursor = model.cursor();
     for (int r = 0; r < viewport.rows(); ++r) {
         const int vr = viewport.y()+r;
@@ -96,9 +119,50 @@ void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport
                 std::swap(fg,bg);
             fill(std::max(left,x),y,std::min(right,x+cells*cw)-std::max(left,x),ch,bg);
             if (!cell.attrs.conceal && (!cell.attrs.blink || blink_on)) {
-                for (int i=0; i<VTERM_MAX_CHARS_PER_CELL && cell.chars[i]; ++i) {
-                    const auto* glyph = i ? font.find(cell.chars[i]) : font.glyph(cell.chars[i]);
-                    draw_glyph(font,glyph,x,y,std::max(left,x),std::min(right,x+cells*cw),y,y+ch,fg,cell.attrs.bold);
+                if (!system_font_.enabled()) {
+                    // Exact original pipeline, including '?' and omitted missing marks.
+                    for (int i=0; i<VTERM_MAX_CHARS_PER_CELL && cell.chars[i]; ++i) {
+                        const auto* glyph = i ? font.find(cell.chars[i]) : font.glyph(cell.chars[i]);
+                        draw_glyph(font,glyph,x,y,std::max(left,x),std::min(right,x+cells*cw),y,y+ch,fg,cell.attrs.bold);
+                    }
+                } else if (cell.chars[0]) {
+                    const int clip_left = std::max(left,x), clip_right = std::min(right,x+cells*cw);
+                    const auto* base = font.find(cell.chars[0]);
+                    bool fallback_base = false;
+                    int consumed_mark = -1;
+                    if (base) {
+                        // BDF wins, unchanged, even when a composed system glyph exists.
+                        draw_glyph(font,base,x,y,clip_left,clip_right,y,y+ch,fg,cell.attrs.bold);
+                    } else {
+                        const SystemGlyphMask* mask = nullptr;
+                        const uint32_t composed = VTERM_MAX_CHARS_PER_CELL > 1 ?
+                            compose_japanese_kana(cell.chars[0], cell.chars[1]) : 0;
+                        if (composed) {
+                            mask = system_font_.glyph(composed,cells*cw,ch,font.ascent(),cell.attrs.bold);
+                            if (mask) consumed_mark = 1;
+                        }
+                        if (!mask)
+                            mask = system_font_.glyph(cell.chars[0],cells*cw,ch,font.ascent(),cell.attrs.bold);
+                        if (mask) {
+                            draw_system_glyph(*mask,x,y,clip_left,clip_right,y,y+ch,fg);
+                            fallback_base = true;
+                        } else {
+                            draw_glyph(font,font.glyph(cell.chars[0]),x,y,clip_left,clip_right,y,y+ch,fg,cell.attrs.bold);
+                        }
+                    }
+                    // FreeType is not a general shaper. Only Japanese canonical pairs
+                    // above and nonspacing dakuten/handakuten below are supported.
+                    // Other missing accents remain omitted, as in the old renderer.
+                    for (int i=1; i<VTERM_MAX_CHARS_PER_CELL && cell.chars[i]; ++i) {
+                        if (i == consumed_mark) continue;
+                        if (const auto* mark = font.find(cell.chars[i])) {
+                            draw_glyph(font,mark,x,y,clip_left,clip_right,y,y+ch,fg,cell.attrs.bold);
+                        } else if ((base || fallback_base) &&
+                                   (cell.chars[i] == 0x3099 || cell.chars[i] == 0x309a)) {
+                            if (const auto* mark = system_font_.glyph(cell.chars[i],cells*cw,ch,font.ascent(),cell.attrs.bold))
+                                draw_system_glyph(*mark,x,y,clip_left,clip_right,y,y+ch,fg);
+                        }
+                    }
                 }
                 if (cell.attrs.underline) fill(std::max(left,x),y+ch-1,std::min(right,x+cells*cw)-std::max(left,x),1,fg);
                 if (cell.attrs.strike) fill(std::max(left,x),y+ch/2,std::min(right,x+cells*cw)-std::max(left,x),1,fg);
