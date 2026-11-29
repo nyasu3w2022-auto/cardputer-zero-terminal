@@ -16,7 +16,8 @@ public:
     bool load_system_font(const std::string& path, std::string& error);
     void disable_system_font();
     std::string system_font_description() const;
-    void render(const TerminalModel& model, const Viewport& viewport, bool blink_on, const std::string& warning = {});
+    void render(const TerminalModel& model, const Viewport& viewport, bool blink_on,
+                const std::string& warning = {}, uint32_t quit_hold_elapsed_ms = 0);
     bool save_png(const std::string& path, std::string& error) const;
 private:
     void pixel(int x, int y, uint32_t color);
@@ -25,6 +26,7 @@ private:
                     int clip_right, int clip_top, int clip_bottom, uint32_t color, bool bold);
     void draw_system_glyph(const SystemGlyphMask& mask, int x, int y, int clip_left,
                            int clip_right, int clip_top, int clip_bottom, uint32_t color);
+    void draw_quit_hold_overlay(uint32_t elapsed_ms);
     BitmapFont compact_font_, large_font_;
     SystemFontFallback system_font_;
     std::vector<uint32_t> pixels_;

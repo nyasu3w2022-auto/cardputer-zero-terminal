@@ -376,6 +376,9 @@ bool DesktopVirtualKeypad::handle_pointer(int32_t x, int32_t y, bool pressed) {
     const auto hit = key_at(x, y);
     if (terminal_input_callback_) {
         if (pressed) {
+            // Duplicate pointer-down must not resend Esc or restart its timer.
+            if (pressed_key_ >= 0 && pressed_key_ == hit) return true;
+            pointer_escape_hold_.cancel(terminal_input_callback_);
             pressed_key_ = hit;
             pointer_repeat_active_ = false;
             pointer_terminal_dispatched_ = false;
@@ -395,6 +398,7 @@ bool DesktopVirtualKeypad::handle_pointer(int32_t x, int32_t y, bool pressed) {
         pressed_key_ = -1;
         pointer_terminal_dispatched_ = false;
         pointer_repeat_active_ = false;
+        pointer_escape_hold_.cancel(terminal_input_callback_);
         return activated || hit >= 0;
     }
     if (pressed) {
@@ -552,6 +556,7 @@ void DesktopVirtualKeypad::handle_key(uint8_t key_index) {
 void DesktopVirtualKeypad::set_terminal_input_callback(terminal::InputCallback callback) {
     // Finish an old demo press before switching away from its LVGL input route.
     if (pending_key_ != 0) emit_key_state(pending_key_, false);
+    pointer_escape_hold_.cancel(terminal_input_callback_);
     terminal_input_callback_ = std::move(callback);
     pressed_key_ = -1;
     held_pointer_key_ = 0;
@@ -662,6 +667,11 @@ void DesktopVirtualKeypad::emit_terminal_key(uint8_t key_index) {
             default: return;
         }
     }
+    if (key.kind == KeyKind::Escape && pressed_key_ == kEscapeKeyIndex &&
+        event.kind == terminal::TerminalInputEvent::Kind::Key &&
+        event.modifiers == VTERM_MOD_NONE && !fn_active_ && !physical_fn_active_ && mode_ == Mode::Base) {
+        pointer_escape_hold_.arm(terminal::EscapeHold::clock_ms());
+    }
     if (event.kind == terminal::TerminalInputEvent::Kind::Local &&
         (event.action == terminal::LocalAction::PanUp || event.action == terminal::LocalAction::PanLeft ||
          event.action == terminal::LocalAction::PanDown || event.action == terminal::LocalAction::PanRight)) {
@@ -673,6 +683,8 @@ void DesktopVirtualKeypad::emit_terminal_key(uint8_t key_index) {
 }
 
 void DesktopVirtualKeypad::poll_terminal_repeat() {
+    if (!terminal_input_callback_) return;
+    pointer_escape_hold_.advance(terminal::EscapeHold::clock_ms(), terminal_input_callback_);
     if (!terminal_input_callback_ || !pointer_repeat_active_) return;
     const auto now = SDL_GetTicks();
     if (static_cast<int32_t>(now - pointer_repeat_at_) >= 0) {

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shlex
 import shutil
+import signal
 import subprocess
 import time
 
@@ -68,7 +69,7 @@ class Run:
             if self.process.poll() is not None:
                 raise RuntimeError(f'{name}: exited before window opened')
             try:
-                windows = xd('search', '--pid', self.process.pid, '--name', 'ZRTerm').splitlines()
+                windows = xd('search', '--onlyvisible', '--pid', self.process.pid, '--name', 'ZRTerm').splitlines()
                 if windows:
                     self.window = windows[0]
                     break
@@ -124,23 +125,57 @@ def check_status_colors(run, state, viewport, follow):
     assert state['follow'] is follow, state
     # Native display coordinates only: exclude terminal text and side margins.
     # PIL crop uses an exclusive right/bottom edge; cell heights are 10 and 13.
-    bounds = {(50, 15): (10, 160, 310, 170),
+    bounds = {(53, 16): (1, 160, 319, 170),
               (40, 12): (0, 157, 320, 170)}[viewport]
     foreground, background = (((135, 210, 255), (20, 25, 32)) if follow else
                               ((255, 188, 112), (42, 29, 12)))
     with Image.open(run.capture) as image:
         assert image.format == 'PNG', (run.capture, image.format)
         assert image.size == (320, 170), (run.capture, image.size)
-        band = image.convert('RGB').crop(bounds)
+        pixels = image.convert('RGB')
+        band = pixels.crop(bounds)
         colors = {color for _count, color in band.getcolors(maxcolors=band.width * band.height)}
+        cw = 6 if viewport == (53, 16) else 8
+        assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+        if viewport == (53, 16):
+            for x in (0, 319):
+                assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+        else:
+            assert set(pixels.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)}, (run.name, 'large gap')
     mode = 'AUTO' if follow else 'MAN'
     assert foreground in colors, (run.name, mode, 'status foreground', foreground, bounds)
     assert background in colors, (run.name, mode, 'status background', background, bounds)
+    assert colors == {foreground, background}, (run.name, mode, 'exact status palette', colors)
 
 
 def default():
     state = Run('default').end()
-    assert (state['columns'], state['rows'], state['follow']) == (50, 15, True), state
+    assert (state['columns'], state['rows'], state['x'], state['y'], state['follow']) == (53, 16, 0, 9, True), state
+
+
+def compact_geometry():
+    frame = ('\x1b[?25l\x1b[48;2;17;29;43m\x1b[2J\x1b[H'
+             '\x1b[1;1HX\x1b[1;53HX\x1b[16;1HX\x1b[16;53HX'
+             '\x1b[48;2;200;30;60m\x1b[1;54HQ\x1b[17;1H' + ' '*80 + '\x1b[H')
+    script = f'import os,tty,time; tty.setraw(0); os.write(1,{frame.encode()!r}); time.sleep(3)'
+    captures = []
+    for follow in (True, False):
+        run = Run('compact-geometry-' + ('auto' if follow else 'manual'), ['python3', '-c', script])
+        if not follow:
+            run.fn('q')
+        state = run.end()
+        assert (state['x'], state['y'], state['cursor_col'], state['cursor_row']) == (0, 0, 0, 0), state
+        check_status_colors(run, state, (53, 16), follow)
+        with Image.open(run.capture) as image:
+            pixels = image.convert('RGB')
+        reference = pixels.crop((1, 0, 7, 10))
+        assert set(reference.getdata()) == {(17, 29, 43), (224, 224, 224)}, run.name
+        for bounds in ((313, 0, 319, 10), (1, 150, 7, 160), (313, 150, 319, 160)):
+            assert pixels.crop(bounds).tobytes() == reference.tobytes(), (run.name, 'visible boundary cell', bounds)
+        for bounds in ((7, 0, 313, 10), (1, 10, 319, 150), (7, 150, 313, 160)):
+            assert set(pixels.crop(bounds).getdata()) == {(17, 29, 43)}, (run.name, 'terminal background', bounds)
+        captures.append(pixels.crop((1, 0, 319, 160)).tobytes())
+    assert captures[0] == captures[1], 'AUTO/MAN status must not change any terminal pixel'
 
 
 def toggle_hold():
@@ -181,8 +216,8 @@ def zoom_preserves_manual():
     run.fn('u')
     run.fn('u')
     state = run.end()
-    assert (state['columns'], state['rows'], state['x'], state['y'], state['follow']) == (50, 15, 2, 9, False), state
-    check_status_colors(run, state, (50, 15), False)
+    assert (state['columns'], state['rows'], state['x'], state['y'], state['follow']) == (53, 16, 2, 8, False), state
+    check_status_colors(run, state, (53, 16), False)
 
 
 def large_manual():
@@ -191,7 +226,7 @@ def large_manual():
     run.fn('i')
     run.fn('i')
     state = run.end()
-    assert (state['columns'], state['rows'], state['y'], state['follow']) == (40, 12, 10, False), state
+    assert (state['columns'], state['rows'], state['y'], state['follow']) == (40, 12, 9, False), state
 
 
 def virtual_keys():
@@ -316,20 +351,20 @@ def manual_output():
 
 def status_compact_auto():
     run = Run('status-compact-auto')
-    check_status_colors(run, run.end(), (50, 15), True)
+    check_status_colors(run, run.end(), (53, 16), True)
 
 
 def status_compact_manual():
     run = Run('status-compact-manual')
     run.fn('q')
-    check_status_colors(run, run.end(), (50, 15), False)
+    check_status_colors(run, run.end(), (53, 16), False)
 
 
 def status_compact_auto_restored():
     run = Run('status-compact-auto-restored')
     run.fn('q')
     run.fn('q')
-    check_status_colors(run, run.end(), (50, 15), True)
+    check_status_colors(run, run.end(), (53, 16), True)
 
 
 def status_pan_manual():
@@ -337,7 +372,7 @@ def status_pan_manual():
     run.fn('d')
     state = run.end()
     assert state['x'] >= 1, state
-    check_status_colors(run, state, (50, 15), False)
+    check_status_colors(run, state, (53, 16), False)
 
 
 def status_zoom_manual():
@@ -354,8 +389,155 @@ def status_large_auto():
     check_status_colors(run, run.end(), (40, 12), True)
 
 
+def escape_short_immediate():
+    result = output / 'escape-short.bin'
+    result.unlink(missing_ok=True)
+    script = ('import os,tty,time,select; tty.setraw(0); '
+              f'f=open({str(result)!r},"wb",buffering=0)\n'
+              'while True:\n'
+              ' if select.select([0],[],[],0.05)[0]: f.write(os.read(0,64))\n')
+    run = Run('escape-short-immediate', ['python3', '-c', script])
+    edge('Escape', True)
+    time.sleep(0.35)
+    assert result.read_bytes() == b'\x1b', 'Esc must reach PTY before release'
+    edge('Escape', False)
+    time.sleep(3.05)
+    assert run.process.poll() is None, 'Released Esc must not quit later'
+    state = run.end()
+    assert state['quit_hold_elapsed_ms'] == 0, state
+    assert result.read_bytes() == b'\x1b', 'No countdown bytes or repeat flood'
+
+
+def escape_overlay_snapshots():
+    images = []
+    for tag, duration in [('hidden', 0.6), ('start', 1.3), ('middle', 2.1)]:
+        run = Run('escape-overlay-' + tag)
+        edge('Escape', True)
+        time.sleep(duration)
+        assert run.process.poll() is None, tag
+        run.process.send_signal(signal.SIGTERM)  # save current native frame, not a synthesized overlay
+        try:
+            state = run.end(quit=False)
+        finally:
+            edge('Escape', False)
+        if tag == 'hidden':
+            assert state['quit_hold_elapsed_ms'] == 0, state
+        else:
+            assert 1000 <= state['quit_hold_elapsed_ms'] < 3000, state
+        with Image.open(run.capture) as im:
+            images.append(im.convert('RGB').copy())
+    assert images[0].tobytes() != images[1].tobytes(), 'Overlay must appear after 1s'
+    assert images[1].tobytes() != images[2].tobytes(), 'Remaining time/bar must progress'
+    # The countdown is a display overlay, never a replacement for the status band.
+    assert images[0].crop((0,157,320,170)).tobytes() == images[1].crop((0,157,320,170)).tobytes()
+    assert images[0].crop((0,157,320,170)).tobytes() == images[2].crop((0,157,320,170)).tobytes()
+
+
+def escape_overlay_cancel():
+    reference = Run('escape-cancel-reference')
+    reference.end()
+    run = Run('escape-overlay-cancel')
+    edge('Escape', True)
+    time.sleep(1.35)
+    edge('Escape', False)
+    time.sleep(2.0)  # beyond the original 3s deadline
+    assert run.process.poll() is None, 'Release after overlay must cancel shutdown'
+    state = run.end()
+    assert state['quit_hold_elapsed_ms'] == 0, state
+    with Image.open(run.capture) as actual, Image.open(reference.capture) as expected:
+        assert actual.tobytes() == expected.tobytes(), 'Cancellation must restore exact terminal/status pixels'
+
+
+def escape_long_quit():
+    run = Run('escape-three-second-quit')
+    start = time.monotonic()
+    edge('Escape', True)
+    try:
+        run.process.wait(timeout=4.5)
+        duration = time.monotonic() - start
+        state = run.end(quit=False)
+    finally:
+        edge('Escape', False)
+    assert 2.8 <= duration < 4.5, duration
+    assert state['quit_hold_elapsed_ms'] == 3000, state
+    assert (state['columns'],state['rows'],state['terminal_columns'],state['terminal_rows']) == (53,16,80,25), state
+
+
+def escape_focus_cancel():
+    run = Run('escape-focus-cancel')
+    edge('Escape', True)
+    time.sleep(1.25)
+    x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    x11.XDefaultRootWindow.restype = ctypes.c_ulong
+    xd('windowfocus', str(x11.XDefaultRootWindow(display)))
+    edge('Escape', False)
+    time.sleep(2.0)
+    assert run.process.poll() is None, 'Focus loss must cancel held Esc'
+    xd('windowfocus', '--sync', run.window)
+    state = run.end()
+    assert state['quit_hold_elapsed_ms'] == 0, state
+
+
+def escape_rearm():
+    run = Run('escape-release-rearm')
+    edge('Escape', True)
+    time.sleep(1.2)
+    edge('Escape', False)
+    time.sleep(0.15)
+    start = time.monotonic()
+    edge('Escape', True)
+    try:
+        run.process.wait(timeout=4.5)
+        duration = time.monotonic() - start
+        state = run.end(quit=False)
+    finally:
+        edge('Escape', False)
+    assert 2.8 <= duration < 4.5, duration
+    assert state['quit_hold_elapsed_ms'] == 3000, state
+
+
+def escape_modifier_cancel():
+    for modifier in ('Control_L', 'Alt_L', 'Shift_L'):
+        run = Run('escape-modifier-cancel-' + modifier)
+        edge('Escape', True)
+        time.sleep(1.1)
+        edge(modifier, True)
+        time.sleep(2.1)
+        assert run.process.poll() is None, modifier
+        edge('Escape', False)
+        edge(modifier, False)
+        state = run.end()
+        assert state['quit_hold_elapsed_ms'] == 0, (modifier, state)
+
+
+def escape_fn_immediate():
+    run = Run('escape-fn-immediate')
+    start = time.monotonic()
+    run.fn('Escape')
+    run.process.wait(timeout=1.0)
+    state = run.end(quit=False)
+    assert time.monotonic() - start < 1.0
+    assert state['quit_hold_elapsed_ms'] == 0, state
+
+
+def escape_virtual_hold():
+    run = Run('escape-virtual-hold')
+    xd('mousemove', '--window', run.window, 40, 165)
+    start = time.monotonic()
+    xd('mousedown', '1')
+    try:
+        run.process.wait(timeout=4.5)
+        duration = time.monotonic() - start
+        state = run.end(quit=False)
+    finally:
+        xd('mouseup', '1')
+    assert 2.8 <= duration < 4.5, duration
+    assert state['quit_hold_elapsed_ms'] == 3000, state
+
+
 passed = 0
-for name, function in [('default', default), ('toggle ignores repeat', toggle_hold),
+for name, function in [('default', default), ('compact exact 53x16 geometry', compact_geometry),
+                       ('toggle ignores repeat', toggle_hold),
                        ('pan repeat and Fn release order', pan_hold),
                        ('zoom preserves manual top-left', zoom_preserves_manual),
                        ('large selection is idempotent', large_manual),
@@ -372,7 +554,16 @@ for name, function in [('default', default), ('toggle ignores repeat', toggle_ho
                        ('status compact AUTO colors after second Fn+Q', status_compact_auto_restored),
                        ('status MAN colors after Fn pan', status_pan_manual),
                        ('status MAN colors survive large zoom', status_zoom_manual),
-                       ('status large AUTO colors', status_large_auto)]:
+                       ('status large AUTO colors', status_large_auto),
+                       ('Esc short immediate PTY byte and no delayed quit', escape_short_immediate),
+                       ('Esc overlay timing and progress snapshots', escape_overlay_snapshots),
+                       ('Esc overlay release restores exact frame', escape_overlay_cancel),
+                       ('Esc three-second hold quits once', escape_long_quit),
+                       ('Esc focus loss cancels countdown', escape_focus_cancel),
+                       ('Esc release and rearm requires fresh three seconds', escape_rearm),
+                       ('Esc modifier during hold cancels countdown', escape_modifier_cancel),
+                       ('Fn+Esc remains immediate', escape_fn_immediate),
+                       ('virtual Esc three-second hold quits', escape_virtual_hold)]:
     if not args.only or args.only in name:
         check(name, function)
         passed += 1

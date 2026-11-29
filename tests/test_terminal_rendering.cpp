@@ -55,6 +55,101 @@ void equal_crop(const Image& a, int ax, int ay, const Image& b, int bx, int by,
                         b.rgb[((by+y)*b.width+bx+x)*3+c],
                         label + ": pixel mismatch at " + std::to_string(x) + "," + std::to_string(y));
 }
+unsigned pixel(const Image& image, int x, int y) {
+    const auto index = (y*image.width+x)*3;
+    return (static_cast<unsigned>(image.rgb[index]) << 16) |
+           (static_cast<unsigned>(image.rgb[index+1]) << 8) | image.rgb[index+2];
+}
+void solid_crop(const Image& image, int x, int y, int width, int height,
+                unsigned color, const std::string& label) {
+    require(x >= 0 && y >= 0 && x+width <= image.width && y+height <= image.height,
+            label + ": invalid crop");
+    for (int py = y; py < y+height; ++py)
+        for (int px = x; px < x+width; ++px)
+            require(pixel(image,px,py) == color,
+                    label + ": pixel mismatch at " + std::to_string(px) + "," + std::to_string(py));
+}
+void check_geometry(terminal::TerminalScreen& screen, terminal::ViewportMode mode,
+                    int columns, int rows, int cw, int ch, int left, int right, int status_top) {
+    terminal::Viewport viewport;
+    viewport.set_mode(mode);
+    require(viewport.columns() == columns && viewport.rows() == rows &&
+            viewport.cell_width() == cw && viewport.cell_height() == ch,
+            "Exact viewport geometry");
+    require((320-columns*cw)/2 == left && left+columns*cw == right,
+            "Exact centered horizontal bounds");
+    require(rows*ch <= status_top && status_top+ch == 170,
+            "Terminal and status must not overlap");
+    terminal::TerminalModel model;
+    model.feed("\x1b[?25l\x1b[48;2;17;29;43m\x1b[2J\x1b[H");
+    const auto blank_cell = model.cell(24,79);
+    require(blank_cell.bg.rgb.red == 17 && blank_cell.bg.rgb.green == 29 && blank_cell.bg.rgb.blue == 43,
+            "Geometry fixture must color the entire virtual terminal");
+    screen.render(model,viewport,true);
+    const auto blank = capture(screen);
+    solid_crop(blank,left,0,right-left,rows*ch,0x111d2b,"Every terminal pixel including final row/column");
+    solid_crop(blank,0,0,left,170,0,"Left display border");
+    solid_crop(blank,right,0,320-right,170,0,"Right display border");
+    solid_crop(blank,left,rows*ch,right-left,status_top-rows*ch,0,"Mode-specific gap only");
+
+    const auto put = [&](int row, int col, const std::string& text) {
+        model.feed("\x1b[" + std::to_string(row+1) + ";" + std::to_string(col+1) + "H" + text);
+    };
+    put(0,0,"X");
+    put(0,columns-1,"X");
+    put(rows-1,0,"X");
+    put(rows-1,columns-1,"X");
+    put(0,columns,"\x1b[48;2;200;30;60mQ");
+    put(rows,0,std::string(80,' ')); // off-viewport row must never replace the status
+    model.feed("\x1b[H");
+    screen.render(model,viewport,true);
+    const auto automatic = capture(screen);
+    bool ink = false;
+    for (int y = 0; y < ch; ++y)
+        for (int x = left; x < left+cw; ++x) ink |= pixel(automatic,x,y) != 0x111d2b;
+    require(ink,"Boundary X oracle must contain glyph ink");
+    equal_crop(automatic,left,0,automatic,right-cw,0,cw,ch,"Final visible column glyph");
+    equal_crop(automatic,left,0,automatic,left,(rows-1)*ch,cw,ch,"Final visible row glyph");
+    equal_crop(automatic,left,0,automatic,right-cw,(rows-1)*ch,cw,ch,"Bottom-right visible cell glyph");
+    solid_crop(automatic,left+cw,(rows-1)*ch,right-left-2*cw,ch,0x111d2b,"Entire final terminal row stays visible");
+    equal_crop(automatic,left,status_top,blank,left,status_top,right-left,ch,"Off-viewport row cannot overlap status");
+
+    for (bool follow : {true,false}) {
+        if (!follow) viewport.pan(0,0);
+        screen.render(model,viewport,true);
+        const auto actual = capture(screen);
+        equal_crop(actual,left,0,automatic,left,0,right-left,rows*ch,"AUTO/MAN cannot recolor terminal cells");
+        solid_crop(actual,0,0,left,170,0,"Status and terminal stay inside left border");
+        solid_crop(actual,right,0,320-right,170,0,"Status and terminal stay inside right border");
+        const unsigned fg = follow ? 0x87d2ff : 0xffbc70;
+        const unsigned bg = follow ? 0x141920 : 0x2a1d0c;
+        bool has_foreground = false, has_background = false;
+        for (int y = status_top; y < 170; ++y)
+            for (int x = left; x < right; ++x) {
+                const auto color = pixel(actual,x,y);
+                require(color == fg || color == bg,"Status band must contain only its exact AUTO/MAN colors");
+                has_foreground |= color == fg;
+                has_background |= color == bg;
+            }
+        require(has_foreground && has_background,"Status text and background must both be visible");
+        solid_crop(actual,right-cw,status_top,cw,ch,bg,"Status background reaches final viewport column");
+        const std::string text = std::string(follow ? "AUTO " : "MAN ") + std::to_string(columns) + "x" +
+            std::to_string(rows) + " X01-" + std::to_string(columns) + " Y01-" + std::to_string(rows);
+        terminal::TerminalModel oracle;
+        oracle.feed(std::string("\x1b[?25l") +
+            (follow ? "\x1b[38;2;135;210;255m\x1b[48;2;20;25;32m" :
+                      "\x1b[38;2;255;188;112m\x1b[48;2;42;29;12m") + text + "\x1b[H");
+        screen.render(oracle,viewport,true);
+        const auto reference = capture(screen);
+        equal_crop(actual,left,status_top,reference,left,0,static_cast<int>(text.size())*cw,ch,
+                   "Exact AUTO/MAN dimension and range text");
+        screen.render(model,viewport,true,std::string(100,'W'));
+        const auto warning = capture(screen);
+        equal_crop(warning,left,0,automatic,left,0,right-left,rows*ch,"Long status warning cannot overlap terminal");
+        solid_crop(warning,0,0,left,170,0,"Long warning left border");
+        solid_crop(warning,right,0,320-right,170,0,"Long warning right border");
+    }
+}
 void check_cursor(terminal::TerminalScreen& screen, terminal::ViewportMode mode) {
     terminal::Viewport viewport;
     viewport.set_mode(mode);
@@ -101,6 +196,142 @@ void check_clipping(terminal::TerminalScreen& screen, terminal::ViewportMode mod
     const auto panned = capture(screen);
     // Compare terminal cells only: AUTO/MAN status text and colors intentionally differ.
     equal_crop(baseline,left+2*cw,0,panned,left,0,cw,ch,"Left-clipped Japanese right half");
+
+    terminal::Viewport edge_view;
+    edge_view.set_mode(mode);
+    terminal::TerminalModel edge_model;
+    edge_model.feed("\x1b[?25l\x1b[38;2;231;87;149m\x1b[48;2;17;29;43m日");
+    edge_model.feed("\x1b[1;" + std::to_string(edge_view.columns()) + "H日X");
+    require(edge_model.cell(0,edge_view.columns()-1).width == 2 &&
+            edge_model.cell(0,edge_view.columns()).chars[0] == 0xffffffffU &&
+            edge_model.cell(0,edge_view.columns()+1).chars[0] == 'X' &&
+            edge_model.cell(1,0).chars[0] == 0,
+            "Right-edge wide lead must continue outside the viewport, without wrapping");
+    screen.render(edge_model,edge_view,true);
+    const auto edge = capture(screen);
+    const int right = left+edge_view.columns()*cw;
+    equal_crop(edge,left,0,edge,right-cw,0,cw,ch,"Right-clipped Japanese left half");
+    solid_crop(edge,right,0,320-right,ch,0,"Fullwidth right edge must not touch display border");
+}
+void paint(Image& image, int x, int y, int width, int height, unsigned color) {
+    for (int py = y; py < y+height; ++py)
+        for (int px = x; px < x+width; ++px) {
+            const auto index = (py*image.width+px)*3;
+            image.rgb[index] = static_cast<unsigned char>(color >> 16);
+            image.rgb[index+1] = static_cast<unsigned char>(color >> 8);
+            image.rgb[index+2] = static_cast<unsigned char>(color);
+        }
+}
+Image overlay_text_oracle(terminal::TerminalScreen& screen, const std::string& text, bool accent) {
+    // Exercise the unchanged terminal-cell BDF path, not the overlay's text helper.
+    // Large mode supplies an independent 8x13 raster oracle even for compact UI.
+    terminal::Viewport viewport;
+    viewport.set_mode(terminal::ViewportMode::Large40x12);
+    terminal::TerminalModel model;
+    model.feed(std::string("\x1b[?25l\x1b[48;2;16;24;32m\x1b[2J\x1b[H") +
+               (accent ? "\x1b[38;2;255;188;112m" : "\x1b[38;2;255;255;255m") + text);
+    screen.render(model,viewport,true);
+    return capture(screen);
+}
+void paste_overlay_text(Image& expected, const Image& oracle, size_t length, int top) {
+    const int width = static_cast<int>(length)*8;
+    const int left = (320-width)/2;
+    for (int y = 0; y < 13; ++y)
+        for (int x = 0; x < width; ++x)
+            for (int c = 0; c < 3; ++c)
+                expected.rgb[((top+y)*expected.width+left+x)*3+c] = oracle.rgb[(y*oracle.width+x)*3+c];
+}
+void check_quit_hold_overlay(terminal::TerminalScreen& screen, terminal::ViewportMode mode) {
+    const std::string title = "Hold ESC to exit", cancel = "Release ESC to cancel";
+    const auto title_oracle = overlay_text_oracle(screen,title,false);
+    const auto cancel_oracle = overlay_text_oracle(screen,cancel,false);
+    struct HoldCase {
+        uint32_t elapsed_ms;
+        const char* remaining_text;
+        int remaining_width;
+    };
+    // Explicit expected values also cover rounding just before/at a tenth and
+    // clamping an extreme unsigned input without elapsed-time overflow.
+    const HoldCase cases[] = {
+        {1000U,"2.0 s remaining",220},
+        {1001U,"2.0 s remaining",220},
+        {1099U,"2.0 s remaining",210},
+        {1100U,"1.9 s remaining",209},
+        {2000U,"1.0 s remaining",110},
+        {2999U,"0.1 s remaining",1},
+        {3000U,"0.0 s remaining",0},
+        {3001U,"0.0 s remaining",0},
+        {UINT32_MAX,"0.0 s remaining",0},
+    };
+    std::vector<Image> countdown_oracles;
+    for (const auto& test : cases)
+        countdown_oracles.push_back(overlay_text_oracle(screen,test.remaining_text,true));
+
+    terminal::TerminalModel model;
+    model.feed("\x1b[48;2;17;29;43m\x1b[38;2;231;87;149m\x1b[2J\x1b[H"
+               "Terminal still running\x1b[5;3HOUTPUT UNDER THE EXIT OVERLAY"
+               "\x1b[8;2HDo not erase child contents\x1b[11;4HNext line\x1b[6;8H");
+    const auto revision = model.revision();
+    const auto cursor = model.cursor();
+    for (bool follow : {true,false}) {
+        terminal::Viewport viewport;
+        viewport.set_mode(mode);
+        if (!follow) viewport.pan(2,1);
+        const int vx = viewport.x(), vy = viewport.y();
+        const bool blink_on = follow;
+        for (const std::string warning : {std::string(),std::string("WARN")}) {
+            screen.render(model,viewport,blink_on,warning);
+            const auto baseline = capture(screen);
+            for (uint32_t hidden_ms : {0U,1U,999U}) {
+                screen.render(model,viewport,blink_on,warning,hidden_ms);
+                const auto hidden = capture(screen);
+                equal_crop(hidden,0,0,baseline,0,0,320,170,"Subthreshold hold is exactly invisible");
+            }
+            std::vector<unsigned char> previous_countdown;
+            std::string previous_text;
+            for (size_t i = 0; i < countdown_oracles.size(); ++i) {
+                const auto& test = cases[i];
+                const std::string label = "Hold overlay at " + std::to_string(test.elapsed_ms) + "ms";
+                screen.render(model,viewport,blink_on,warning,test.elapsed_ms);
+                const auto actual = capture(screen);
+                Image expected = baseline;
+                paint(expected,24,39,272,92,0xffffff);
+                paint(expected,26,41,268,88,0x101820);
+                paste_overlay_text(expected,title_oracle,title.size(),48);
+                paste_overlay_text(expected,countdown_oracles[i],std::string(test.remaining_text).size(),67);
+                paste_overlay_text(expected,cancel_oracle,cancel.size(),108);
+                paint(expected,48,87,224,12,0xffffff);
+                paint(expected,50,89,220,8,0x303a46);
+                paint(expected,50,89,test.remaining_width,8,0xffbc70);
+                // Whole-frame equality proves the opaque box contents, centering,
+                // stable BDF size and zero pixel changes outside the box/status.
+                equal_crop(actual,0,0,expected,0,0,320,170,label + ": exact entire frame");
+                solid_crop(actual,50,89,test.remaining_width,8,0xffbc70,label + ": exact remaining bar");
+                solid_crop(actual,50+test.remaining_width,89,220-test.remaining_width,8,
+                           0x303a46,label + ": exact empty bar");
+                std::vector<unsigned char> countdown;
+                for (int y = 67; y < 80; ++y)
+                    for (int x = 26; x < 294; ++x)
+                        for (int c = 0; c < 3; ++c)
+                            countdown.push_back(actual.rgb[(y*actual.width+x)*3+c]);
+                if (!previous_text.empty())
+                    require((countdown == previous_countdown) == (previous_text == test.remaining_text),
+                            label + ": countdown glyphs must change exactly when remaining text changes");
+                previous_countdown = countdown;
+                previous_text = test.remaining_text;
+                // A release on the next render must recover every pixel, including
+                // warning text, AUTO/MAN colors, cursor and the compact final row.
+                screen.render(model,viewport,blink_on,warning);
+                const auto released = capture(screen);
+                equal_crop(released,0,0,baseline,0,0,320,170,label + ": release restores baseline");
+                require(model.revision() == revision && model.cursor().row == cursor.row &&
+                        model.cursor().col == cursor.col && model.cursor_visible(),
+                        label + ": rendering cannot mutate terminal state");
+                require(viewport.x() == vx && viewport.y() == vy && viewport.following() == follow &&
+                        viewport.mode() == mode,label + ": rendering cannot mutate viewport state");
+            }
+        }
+    }
 }
 } // namespace
 
@@ -118,10 +349,15 @@ int main() {
         std::string error;
         if (!screen.load_fonts(std::string(FONT_ROOT)+"/6x10.bdf", std::string(FONT_ROOT)+"/8x13.bdf", error))
             throw std::runtime_error("BDF load failed: " + error);
-        const terminal::ViewportMode modes[] = {terminal::ViewportMode::Compact50x15,
+        check_geometry(screen,terminal::ViewportMode::Compact53x16,53,16,6,10,1,319,160);
+        check_geometry(screen,terminal::ViewportMode::Large40x12,40,12,8,13,0,320,157);
+        std::cout << "Exact compact/large geometry, boundary cells and AUTO/MAN status tests passed\n";
+        const terminal::ViewportMode modes[] = {terminal::ViewportMode::Compact53x16,
                                                 terminal::ViewportMode::Large40x12};
         for (auto mode : modes) check_cursor(screen,mode);
         std::cout << "BDF wide-cursor tests passed in compact and large modes\n";
+        for (auto mode : modes) check_quit_hold_overlay(screen,mode);
+        std::cout << "Opaque ESC countdown, exact BDF text/bar pixels and cancellation tests passed in both modes\n";
         if (!screen.load_system_font("",error)) {
             std::cout << "SKIP: Noto Japanese fallback tests: " << error << '\n';
         } else {

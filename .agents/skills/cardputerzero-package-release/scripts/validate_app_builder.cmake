@@ -171,8 +171,9 @@ if(DEFINED PACKAGE_FILE AND NOT PACKAGE_FILE STREQUAL "")
         add_validation_error("Package file does not exist: ${PACKAGE_FILE}")
     else()
         get_filename_component(package_filename "${package_path}" NAME)
-        # Accept the official version-revision form and earlier preview names.
-        if(NOT package_filename MATCHES "_${manifest_version}[-_][^/]*_arm64\\.deb$")
+        # Accept revision-free formal releases, version-revision and earlier previews.
+        if(NOT package_filename STREQUAL "${manifest_package_name}_${manifest_version}_arm64.deb" AND
+           NOT package_filename MATCHES "_${manifest_version}[-_][^/]*_arm64\\.deb$")
             add_validation_error(
                 "Package filename does not contain manifest version and arm64 architecture: ${package_filename}"
             )

@@ -36,20 +36,21 @@ int main() {
         {"viewport defaults and compact margins", [] {
             Viewport view;
             position(view, 0, 0);
-            check(view.following() && view.mode() == ViewportMode::Compact50x15, "compact following default");
-            check(view.columns() == 50 && view.rows() == 15 && view.cell_width() == 6 && view.cell_height() == 10,
+            check(view.following() && view.mode() == ViewportMode::Compact53x16, "compact following default");
+            check(view.columns() == 53 && view.rows() == 16 && view.cell_width() == 6 && view.cell_height() == 10,
                 "compact dimensions");
-            view.follow_cursor(44, 12); position(view, 0, 0);
-            view.follow_cursor(45, 13); position(view, 1, 1);
-            view.follow_cursor(60, 20); position(view, 16, 8);
-            view.follow_cursor(25, 11); position(view, 16, 8); // not continuously centered
-            view.follow_cursor(18, 9); position(view, 13, 7);
+            view.follow_cursor(47, 13); position(view, 0, 0);
+            view.follow_cursor(48, 14); position(view, 1, 1);
+            view.follow_cursor(60, 20); position(view, 13, 7);
+            view.follow_cursor(25, 11); position(view, 13, 7); // not continuously centered
+            view.follow_cursor(18, 9); position(view, 13, 7); // exactly 5 columns / 2 rows from origin
+            view.follow_cursor(17, 8); position(view, 12, 6);
         }},
         {"viewport clamps every edge and extreme pan delta", [] {
             Viewport view;
-            view.follow_cursor(79, 24); position(view, 30, 10);
+            view.follow_cursor(79, 24); position(view, 27, 9);
             view.follow_cursor(0, 0); position(view, 0, 0);
-            view.pan(INT_MAX, INT_MAX); position(view, 30, 10);
+            view.pan(INT_MAX, INT_MAX); position(view, 27, 9);
             check(!view.following(), "pan disables follow");
             view.pan(INT_MIN, INT_MIN); position(view, 0, 0);
             view.pan(0, 0); check(!view.following(), "zero pan is still manual");
@@ -67,8 +68,8 @@ int main() {
             position(view, 10, 5);
             check(!view.following() && model.cell(0, 0).chars[0] == 'u', "manual content keeps updating");
             view.toggle_follow(); position(view, 10, 5);
-            view.follow_cursor(79, 24); position(view, 30, 10);
-            view.toggle_follow(); view.follow_cursor(0, 0); position(view, 30, 10);
+            view.follow_cursor(79, 24); position(view, 27, 9);
+            view.toggle_follow(); view.follow_cursor(0, 0); position(view, 27, 9);
         }},
         {"zoom preserves manual origin and follow state", [] {
             Viewport view;
@@ -79,8 +80,8 @@ int main() {
             check(view.columns() == 40 && view.rows() == 12 && view.cell_width() == 8 && view.cell_height() == 13,
                 "large dimensions");
             view.pan(100, 100); position(view, 40, 13);
-            view.set_mode(ViewportMode::Compact50x15); position(view, 30, 10);
-            view.set_mode(ViewportMode::Compact50x15); position(view, 30, 10);
+            view.set_mode(ViewportMode::Compact53x16); position(view, 27, 9);
+            view.set_mode(ViewportMode::Compact53x16); position(view, 27, 9);
             view.toggle_follow();
             view.set_mode(ViewportMode::Large40x12);
             check(view.following(), "following survives zoom");
@@ -191,13 +192,22 @@ int main() {
             TerminalModel model;
             std::string output;
             model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            check(TerminalModel::kCols == 80 && TerminalModel::kRows == 25, "virtual size stays 80x25");
+            model.feed(std::string(53, 'A') + "B");
+            check(model.cell(0, 52).chars[0] == 'A' && model.cell(0, 53).chars[0] == 'B' &&
+                  model.cell(1, 0).chars[0] == 0, "compact column 53 must not wrap the virtual terminal");
+            cursor(model, 0, 54);
+            model.feed("\x1b[16;1HR\x1b[17;1HS");
+            check(model.cell(15, 0).chars[0] == 'R' && model.cell(16, 0).chars[0] == 'S',
+                  "compact row 16 must not scroll the virtual terminal");
             model.feed("\x1b[25;80HZQ");
             check(model.cell(23, 79).chars[0] == 'Z' && model.cell(24, 0).chars[0] == 'Q', "80 column wrapping scroll");
             cursor(model, 24, 1);
             model.feed("\x1b[18t\x1b[6n");
             check(output == "\x1b[8;25;80t\x1b[25;2R", "fixed size and position reports");
+            output.clear();
             model.feed("\x1b[8;12;40t\x1b[18t");
-            check(output.find("\x1b[8;25;80t") != std::string::npos, "application window request cannot resize");
+            check(output == "\x1b[8;25;80t", "application window request cannot resize");
         }},
         {"terminal keys modifiers and application mode", [] {
             TerminalModel model;

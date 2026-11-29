@@ -1,0 +1,47 @@
+ZRTerm 1.0 — formal version preparation, 2026-11-29 (JST), unpublished
+Base commit: 9168d49ab5d0bd083d1c406f4289052af2a79d4d (v0.1.6), plus local changes.
+User accepted preview2 behavior and the English-captioned real-device video;
+requested that the current implementation become version 1.0.
+
+Scope:
+- No new terminal, input, PTY, timer or drawing features.
+- Runtime source change from the accepted preview2 is only APP_VERSION's fallback literal.
+- All other runtime source and assets have identical pre/post SHA-256 values.
+- CMake project and manifests now use 1.0; APP_DEBIAN_REVISION is empty.
+- Formal filename: zrterm_1.0_arm64.deb. Old packages remain unchanged.
+- README and release/store documentation updated; historical logs retained.
+- Historical Phosphor copyright and full MIT notices added without restoring the font.
+- Existing LVGL v9.5.0, libvterm and BDF notices retained.
+
+Completed before packaging:
+PASS Linux Debug build with existing Ninja Multi-Config cache.
+PASS ARM64 Release build with existing pinned BSP/LVGL/fmt dependency caches.
+PASS host --help prints ZRTerm 1.0; ARM output is a real ELF64 AArch64 executable.
+PASS CTest 6/6 with explicit -C Debug.
+PASS core 15/15.
+PASS PTY 12/12.
+PASS input 34/34, including Esc timer boundaries and cancellation.
+PASS SDL/real PTY integration 29/29, including hold countdown/cancel/exit and Fn+Esc.
+PASS Japanese rendering integration 61/61, both viewport sizes and missing-only fonts.
+PASS manifest identity, assets, paths and permissions validator.
+PASS saved official store policy: 0 blockers, 0 warnings; snapshot is not a reservation.
+PASS all preexisting dist artifacts remain covered by preserved SHA-256 records.
+PASS private backup of all 23 old Release assets with local and saved GitHub digest equality.
+
+The first CTest invocation omitted the required multi-config -C parameter;
+no test ran. A later auxiliary command used the nonexistent test_pty_session
+name after core passed. Both invocation errors were corrected, without changing
+application or regression assertions, and their logs remain outside this package.
+
+Packaging order:
+Finalize this log and installed documents before CPack. Post-package validation
+is read-only and recorded outside the package: ARM ELF, embedded 1.0/help,
+launcher/icon/namespace, dependency and document equality, license notices,
+no Rogue dependency, no service, scripts, migration or Conflicts/Replaces.
+Final DEB/source size and SHA-256 are kept in distribution SHA256SUMS and the
+external final-validation record, avoiding a self-referential package hash.
+
+No Git commit, push, tag, Release, visibility or remote old-asset change.
+No store submission, public video attachment, device installation or ARM execution
+on the development host. Real-device evidence was obtained for preview2; it is not
+a direct 1.0 device test, all-keys certification or performance/long-duration benchmark.

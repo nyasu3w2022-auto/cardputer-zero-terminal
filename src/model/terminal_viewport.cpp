@@ -8,10 +8,10 @@ namespace terminal {
 
 int Viewport::x() const { return x_; }
 int Viewport::y() const { return y_; }
-int Viewport::columns() const { return mode_ == ViewportMode::Compact50x15 ? 50 : 40; }
-int Viewport::rows() const { return mode_ == ViewportMode::Compact50x15 ? 15 : 12; }
-int Viewport::cell_width() const { return mode_ == ViewportMode::Compact50x15 ? 6 : 8; }
-int Viewport::cell_height() const { return mode_ == ViewportMode::Compact50x15 ? 10 : 13; }
+int Viewport::columns() const { return mode_ == ViewportMode::Compact53x16 ? 53 : 40; }
+int Viewport::rows() const { return mode_ == ViewportMode::Compact53x16 ? 16 : 12; }
+int Viewport::cell_width() const { return mode_ == ViewportMode::Compact53x16 ? 6 : 8; }
+int Viewport::cell_height() const { return mode_ == ViewportMode::Compact53x16 ? 10 : 13; }
 bool Viewport::following() const { return following_; }
 ViewportMode Viewport::mode() const { return mode_; }
 void Viewport::toggle_follow() { following_ = !following_; }
@@ -39,7 +39,7 @@ void Viewport::follow_cursor(int col, int row, bool visible) {
     if (!following_ || !visible) return;
     col = std::clamp(col, 0, TerminalModel::kCols - 1);
     row = std::clamp(row, 0, TerminalModel::kRows - 1);
-    const int horizontal_margin = mode_ == ViewportMode::Compact50x15 ? 5 : 4;
+    const int horizontal_margin = mode_ == ViewportMode::Compact53x16 ? 5 : 4;
     constexpr int vertical_margin = 2;
     if (col < x_ + horizontal_margin)
         x_ = col - horizontal_margin;

@@ -1,156 +1,126 @@
 # ZRTerm
 
-Cardputer Zero 向けのネイティブ Linux / LVGL ターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template) をベースに、libvterm と実際の PTY を使用しています。仮想画面と子プロセスの端末サイズは常に **80列×25行**。液晶にはカーソル近傍の **50列×15行**、または **40列×12行**を表示します。
+Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template)を基に、libvtermと実際のPTYを使用しています。**80列×25行の仮想端末の一部分を、53列×16行または40列×12行の表示窓で使います。**
 
-v0.1.4では表示名 **ZRTerm** に加え、実行名・パッケージ名・設定とアセットの識別名も **zrterm** に統一しました。アイコンは大きな仮想画面、水色の小さな表示窓、移動矢印で「部分表示してスクロールする」特徴を表します。[名前の整理と検証結果](docs/identity-ja.md) を参照してください。v0.1.3に追加した旧パッケージの自動削除・置換情報は、ユーザーの最新方針に合わせて取り除きました。最下段のAUTO/MAN色とSym修正は維持しています。v0.1.1のSym修正はユーザーによる実機確認済みですが、今回の改名・アイコン変更はこちらでは実機未確認です。
+現行実装の正式版番号は**1.0**です。機能は採用済みの0.1.7-preview2と同じで、版番号・配布文書・ライセンス通知を整えた**未公開の正式版**です。外部公開、Git commit／push、タグ・Release作成、GitHubのpublic化、ストア提出は未実施です。
+
+実機報告はpreview2での53×16／40×12、短いEsc、約1秒保持でのバー表示と途中解除、約3秒保持での終了について受領済みです。Fn+QとFn+WASDを含む通常利用にも不具合は報告されていません。1.0自体の実機確認、Fn+Escの個別確認、全キー・性能・長期安定性の検証を意味しません。履歴と確認範囲は[リリースノート](docs/release-notes-ja.md)を参照してください。英語字幕付きの実機紹介動画は採用済みで、撮影時の版はpreview2です。
 
 ![ZRTermのランチャーアイコン](assets/images/zrterm.png)
 
-以下は実装から保存した320×170のANSIデモ描画です。実機の写真ではありません。
+## 自動追従と手動スクロール
 
-![50×15・6×10フォント](screenshot/terminal-50x15.png)
+**AUTO**では、端末のカーソルが見えるように表示窓が自動で移動します。**MAN**では自動追従を止め、端末のカーソルを動かさずに仮想画面の別の場所を確認できます。MANでも端末内容は更新され続けます。Fn+Qで両モードを切り替え、Fn+W/A/S/Dで手動移動するとMANになります。通常の入力、時間経過、表示サイズ変更では勝手にAUTOへ戻りません。
 
-![40×12・8×13フォント](screenshot/terminal-40x12.png)
+最下段は端末内容とは別のステータス行です。モード名に加え、AUTOは水色の文字と青みのある暗い背景、MANはオレンジの文字と茶系の暗い背景で区別します。表示サイズと仮想画面の表示範囲も示し、範囲外のカーソルは`C列,行`で表示します。子プロセスのANSI色は変更しません。手動移動は過去の出力をさかのぼるスクロールバックではありません。
 
-MANモードではステータスラインがオレンジ系になります。
+以下は実アプリが保存した320×170のデモ描画で、実機写真ではありません。
 
-![50×15・MANモード](screenshot/terminal-50x15-man.png)
+![53×16・AUTO](screenshot/terminal-53x16.png)
 
-ユーザーの2026-11-28の判断により、v0.1.5の欠字限定システムフォント補完を採用しました。v0.1.6ではその実装を維持し、子シェルの起動ディレクトリを`$HOME`へ揃え、Shift+Spaceを通常のスペースとして送信するように修正しました。追加の日本語フォントは同梱せず、既存ASCII・罫線・Fn操作は維持します。既存のv0.1.4／v0.1.5タグと配布成果物は変更しません。[リリースノート](docs/release-notes-ja.md)と[ストア準備状況](docs/store-readiness-ja.md)を参照してください。
+![53×16・MAN](screenshot/terminal-53x16-man.png)
 
-## 表示と操作
+![40×12表示窓](screenshot/terminal-40x12.png)
 
-50×15 は6×10ピクセルの X11 ビットマップフォントで300×150ピクセルを使用します。40×12 は8×13フォントで320×156ピクセルです。既存BDF字形は引き伸ばさず、従来の1ビット描画を維持します。欠字補完だけはFreeTypeのアンチエイリアス付き字形を固定セル内へ配置します。下端には `AUTO` / `MAN`、表示サイズ、仮想画面の表示範囲を表示します。範囲外のカーソルは `C列,行` で示します。
+## キー操作
 
-最下段は端末内容とは別のステータスラインです。**AUTO（追従ON）は水色の文字と青みのある暗い背景、MAN（追従OFF）はオレンジの文字と茶系の暗い背景**になります。Fn+Qの切替、Fn+W/A/S/Dのパン、表示サイズ変更でも現在のモードに合わせて更新します。子プロセスが使うANSI色は変更しません。
+- **Fn+Q**：AUTO／MAN切替。長押しで繰り返し切り替えません。
+- **Fn+W / A / S / D**：上／左／下／右へ1セル手動移動し、MANへ切替。長押しリピートあり。
+- **Fn+I**：40×12、**Fn+U**：53×16を選択。仮想端末とPTYは80×25のままです。
+- **Fn+F / Z / X / C**：子プロセスへ通常の上／左／下／右キーを送信。
+- **Esc**：押した時点で子端末へ1回送信。**修飾キーなしで3秒長押しするとアプリを終了**します。1秒経過時に残り時間とプログレスバーを表示し、3秒までに離せば終了を取り消します。
+- **Fn+Esc**：従来どおり即時終了。
+- **Ctrl+C**：本物の端末Ctrl+C。表示移動には使いません。
+- **Shift+Space**：通常のスペース。Ctrl/Altの意味とShift+Tab等は維持します。
 
-- **Fn+Q**: カーソル追従のON/OFF。長押しで繰り返し切り替えません。
-- **Fn+W / A / S / D**: 上 / 左 / 下 / 右へ表示範囲を1セル移動。長押しリピートあり。操作すると追従はOFFになります。
-- **Fn+I**: 40×12、**Fn+U**: 50×15を選択。同じ操作の繰り返しでも循環しません。
-- **Fn+F / Z / X / C**: 子プロセスへ通常の上 / 左 / 下 / 右キーを送信。
-- **Fn+Esc**: アプリを終了。**Esc単独**は子プロセスへ送信します。
-- **Ctrl+C**: 本物の端末Ctrl+C。表示移動には使いません。
-- **Shift+Space**: 通常のスペース。CSI-uの文字列を送信しません。Ctrl/Altの意味とShift+Tab等は維持します。
+Ctrl/Alt/Shift付きEscは長押し終了を開始しません。途中で修飾キーを押した場合や入力の同期が失われた場合もカウントダウンを取り消します。長押し中のEscリピートは抑制しますが、最初のEscは端末に届くため、取消によって端末側のEsc操作まで取り消すわけではありません。SDLではフォーカス喪失でも取り消します。
 
-**Sym**は実機の印字どおりに入力します。例: Sym+V=`,`、Sym+B=`.`、Sym+N=`/`、Sym+M=`?`、Sym+K=`\`、Sym+L=`|`。NumLockなどのLinuxキー名ではなく、Cardputer専用の記号表で変換します。
+![長押しEscの残り時間・プログレスバー（実アプリのデモ描画）](screenshot/terminal-exit-countdown.png)
 
-追従OFFは、通常の入力、時間経過、ズーム変更では解除されません。ズームしてもPTYのサイズは変わらず、子プロセスへSIGWINCHを送りません。手動移動はスクロールバックではありません。表示中の内容は引き続き更新されます。
+**Sym**は実機の印字どおりです。例：Sym+V=`,`、Sym+B=`.`、Sym+N=`/`、Sym+M=`?`、Sym+K=`\`、Sym+L=`|`。NumLock等の一般的なLinuxキー名ではなくCardputer用の記号表で変換します。
 
-自動追従は出力バッチの最終カーソルが可視のときだけ動きます。余白は50×15で左右5列・上下2行、40×12で左右4列・上下2行です。表示位置は仮想画面内に制限されます。
+## 表示とフォント
 
-## システムフォント補完の比較
+53×16は6×10のBDFビットマップフォントで本文318×160ピクセル、左右1ピクセルの黒い余白、最下段10ピクセルのステータス行を使います。40×12は8×13 BDFで本文320×156ピクセルです。全角は2セルで、表示窓の端ではクリップし、実際の折返し位置は80列目を維持します。
 
-通常起動では、既存BDFにない文字だけをシステムのNoto CJK等で補います。日本語用TTC faceを優先し、字形を上限付きキャッシュへ保持します。フォントがない場合も端末は起動し、従来の欠字表示と`NO FONT`警告へ戻ります。かな＋結合濁点・半濁点は描画時の合成を行いますが、任意の言語の組版や絵文字の完全対応ではありません。
+欧文や記号は同梱BDFを優先し、日本語などBDFにない文字だけをインストール済みシステムNoto CJK等からFreeTypeで補います。日本語フォントは同梱・ダウンロード・インストールしません。フォントがなければ従来の欠字表示と`NO FONT`警告になります。かな＋結合濁点・半濁点は合成しますが、任意言語の組版や絵文字の完全対応ではありません。複雑な漢字には40×12も利用してください。
 
 ```sh
-# 日本語を入力せずに字形を比較できるデモ。Fn+I/Uでサイズ切替。
 zrterm --japanese-demo
-# 初めから大きい表示
 zrterm --japanese-demo --large
-# 従来のBDFだけの表示と比較
 zrterm --japanese-demo --no-system-font
-# システムに存在する別のフォントファイルを明示指定
 zrterm --system-font /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
 ```
 
-アプリはフォントをダウンロード・インストールしません。compactでは複雑な漢字が小さくなるため、日本語文の読み取りにはlargeも利用してください。現行アプリのpiユーザーでの起動はユーザー確認済みです。
+## おまけ：Rogue
 
-補完の現実装は2026-11-28にユーザーが採用を決定しました。上記の比較用デモと補完OFFオプションは引き続き利用できます。開発側による実機接続テストや、定量的な性能測定を行ったという意味ではありません。
+Rogueもある程度遊べます。ZRTermには同梱せず、必須依存にも含めません。利用する場合だけ、実機のOS・APT設定で取得できることを確認して導入してください。完全な互換性の保証ではありません。
 
-## Linuxデスクトップでビルド
+```sh
+sudo apt install bsdgames-nonfree
+/usr/games/rogue
+```
 
-C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱されているため別途インストール不要です。
+## Linuxデスクトップでビルド・検証
+
+C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱しています。
 
 ```sh
 sudo apt install build-essential ninja-build libpng-dev libjpeg-dev \
   libfmt-dev libsdl2-dev libfreetype-dev zlib1g-dev
-# UbuntuなどのCMakeが古い場合は、別途3.31以上を用意してください。
-cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm \
+  -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION=
 cmake --build --preset linux-x86-64-dbg -j 6
 ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
 ./build/linux-x86-64/Debug/zrterm
 ```
 
-SDLシミュレータでは **右AltをFnとして押しながら**操作します。画面上の仮想FnキーをクリックしてからQなどをクリックする方法も使えます。通常の入力はSDLのUTF-8テキスト入力を使います。macOS/Windowsのテンプレート用プリセットは残していますが、このPTY/evdev実装の対応対象はLinuxです。
+SDLでは**右AltをFnとして押しながら**操作するか、画面上の仮想キーボードを使います。通常の入力はSDLのUTF-8テキスト入力です。macOS/WindowsのTemplate用プリセットは残っていますが、このPTY/evdev実装の対象はLinuxです。
 
 ```sh
-# ANSIデモ（子シェルを起動しない）
 ./build/linux-x86-64/Debug/zrterm --demo
-# 指定コマンドを起動
 ./build/linux-x86-64/Debug/zrterm -- /bin/sh -lc 'stty size; exec /bin/sh'
-# ネイティブ320×170フレームを保存
 ./build/linux-x86-64/Debug/zrterm --demo \
   --capture /tmp/terminal.png --state-file /tmp/terminal.json
+# 統合テスト用にはXvfb・xdotool・libXtst・Vim・Pillowが必要です。
+xvfb-run -a python3 tests/test_simulator.py
+xvfb-run -a python3 tests/test_japanese_rendering.py
 ```
 
-## ARM64パッケージ
+## ARM64パッケージと導入
 
 ```sh
 sudo apt install crossbuild-essential-arm64 dpkg-dev
-cmake --preset cp0-cross -DAPP_NAME=zrterm
+cmake --preset cp0-cross -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm \
+  -DAPP_DEBIAN_REVISION=
 cmake --build --preset cp0-cross-rel -j 6
 cpack --preset cp0-cross-deb
-# または cmake --workflow --preset cp0-cross-package
-```
-
-初回はテンプレートの仕組みにより公式BSPとLVGL、必要に応じてfmtを取得します。出力は `dist/zrterm_0.1.6-rev1_arm64.deb` です。新パッケージのファイル名は公式推奨の形式へ揃えました。上の `-DAPP_NAME` は旧ビルドキャッシュを再利用する場合にも新しい識別名を使うための指定です。表示名が古いキャッシュでは `-DAPP_DISPLAY_NAME=ZRTerm` も指定してください。
-
-実機へファイルを転送し、実機上でインストールします。この開発作業では実機への転送・インストールは行っていません。
-
-```sh
-sudo apt install ./zrterm_0.1.6-rev1_arm64.deb
+# 実機でZRTermと他のfbdevアプリを終了してから：
+sudo apt install ./zrterm_1.0_arm64.deb
 zrterm
-# 自動検出で内部キーボードを発見できない場合
+# 必要な場合：
 zrterm --input /dev/input/eventN
-# 起動時に大きい文字を選択
 zrterm --large
 ```
 
-標準では `/dev/fb0` を使用します。fbdevを使用中の他のアプリを終了してから起動してください。APPLaunch用エントリも同梱します。DRMは `-DAPP_USE_DRM=ON` で別途ビルドするオプションで、リリースパッケージはfbdev版です。
+1.0の出力先は`dist/zrterm_1.0_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも`-DAPP_DEBIAN_REVISION=`を明示し、DEBの版数を接尾辞なしの`1.0`にします。preview1・preview2・旧v0.1.6の成果物は上書きせず保存します。最終DEBの容量・SHAは配布物の外側の記録と別添`SHA256SUMS`で確認し、同梱文書へ自己参照として埋め込みません。1.0の新しい検証結果は[専用ログ](docs/test-logs/identity-v1.0.log)へ実測後に記録する予定です。
 
-ランチャーには `Name=ZRTerm`、`Exec=/usr/bin/zrterm`、`Icon=share/images/zrterm.png` を指定します。実際の画像は `/usr/share/APPLaunch/share/images/zrterm.png`、フォント等は `/usr/share/zrterm/` にインストールします。旧パッケージはユーザーが手動で削除してから新版を導入してください。自動削除・置換のパッケージ情報、移行処理、旧名の互換リンクは含めません。旧予約設定は新アプリから参照しません。
+標準は`/dev/fb0`で、APPLaunchエントリも同梱します。ランチャー名は`ZRTerm`、実行名とDebian名は`zrterm`、アイコンは`/usr/share/APPLaunch/share/images/zrterm.png`、アセットは`/usr/share/zrterm/`です。DRMは`-DAPP_USE_DRM=ON`で別途ビルドする選択肢で、配布DEBはfbdev版です。
 
-キーボードは標準で `EVIOCGRAB` による排他的入力です。Fn操作が音量・輝度操作として他プロセスにも届くことを防ぐため、grab失敗時は起動を中止します。`--no-grab` は明示的な診断用縮退モードであり、他プロセスへのキー漏れを防げません。内部キーボードの自動検出はCardputer/TCA8418らしい機器に限定し、無関係な入力機器を勝手にgrabしません。
+実行は一般ユーザーで行い、画面・evdevの適切なdevice group/udev権限を用意してください。`sudo zrterm`では子シェルもrootになるため推奨しません。キーボードは標準で`EVIOCGRAB`による排他入力を行い、grab失敗時は起動を中止します。`--no-grab`は明示的な診断用で、他プロセスへのキー漏れを防げません。無関係な入力機器を勝手にgrabしません。
 
-画面とevdevへの読み書き権限を用意してください。安易に `sudo` で起動すると**子シェルもroot**になります。アプリは呼び出したユーザーの権限でシェルを起動し、ログインや権限分離を提供しません。一般ユーザー向けの適切なdevice group/udev設定を推奨します。systemdサービスは標準でインストールしません。
+終了時は子プロセスグループへ終了シグナルを送り、PTYとキーボードgrabを解放します。シェルの`exit`でも終了します。systemdサービス、maintainer scripts、移行・削除スクリプト、旧名の互換リンク、Conflicts/Replacesは追加しません。旧名パッケージはユーザーが手動削除する方針です。
 
-終了すると子プロセスグループへ終了シグナルを送り、PTYとキーボードgrabを解放します。シェルの `exit` でもアプリは終了します。
+子シェルと`-- command`は`$HOME`から起動し、子の`HOME`と`PWD`を揃えます。HOME未設定・空ならアカウント情報から取得し、不正なHOMEはエラーにします。GUIのcwdは変えません。相対コマンドはHOME基準になるため、別の場所のファイルには絶対パスを使ってください。
 
-子シェルと`-- command`で起動するコマンドは、ランチャーの作業ディレクトリに関係なく`$HOME`から開始します。子プロセスの`HOME`と`PWD`も同期します。`HOME`が未設定または空なら起動ユーザーのアカウント情報からホームを取得します。指定された`HOME`が相対パス、存在しないディレクトリ、アクセスできない場所の場合は起動エラーを表示し、別の場所で勝手にシェルを開始しません。GUI本体の作業ディレクトリは変えないので、相対アセット・キャプチャの基準位置は維持します。`-- ./script`等の相対コマンドはHOME基準になるため、別の場所のファイルには絶対パスを使ってください。
+## 制限・文書・ライセンス
 
-## 制限と構成
+IME、スクロールバック、タブ、選択・コピー／貼り付け、設定の永続保存は未対応です。`TERM=xterm-256color`として`ncurses-term`に依存しますが、完全なxterm互換性は保証しません。現行の表示・入力仕様は本書とリリースノートを優先し、[初期設計](docs/design-ja.md)、旧表示画像、版付き検証ログは当時の記録として残します。[識別名の整理](docs/identity-ja.md)と[ストア準備状況](docs/store-readiness-ja.md)も参照してください。
 
-日本語IME、日本語グリフの網羅、スクロールバック、選択・コピー、タブ、フォント設定の保存は今回の範囲外です。同梱BDFにない文字はシステムフォントで補いますが、そこにも字形がなければ従来の `?` になります。全角は2セルを維持します。`TERM=xterm-256color` を設定するため、端末定義用の `ncurses-term` をパッケージ依存に含めています。完全なxterm互換性を保証するものではありません。
-
-`src/model/terminal_model.*` がlibvtermの80×25モデル、`terminal_viewport.*` が追従・表示位置、`src/platform/pty_session.*` が実PTY、`terminal_input.*` / `terminal_keymap.*` がevdev入力を担当します。ViewModelがローカル操作と子プロセス入力を分離し、`src/view/screens/terminal_screen.*` が320×170のピクセルをLVGLへ描画します。未使用だったTemplateのデモ画面・基底クラス・専用ウィジェットは削除し、端末とシミュレータが実際に使う経路だけを残しています。
-
-mainの整理後は、実際には読み込んでいなかった予約設定ファイルとそのインストール処理を削除しました。設定は起動引数で指定します。永続的なアプリ設定は保存していません。今後追加する場合は `$HOME/.config/zrterm/` を使用する方針です。過去にインストール済みの設定ファイルを削除する処理は追加しません。
-
-`app-builder.json` の識別情報はこのパッケージに合わせています。`store` は未公開の準備用メタデータです。共有コード `ZRTM` をユーザー承認で設定しましたが、予約・公開済みという意味ではありません。公式ポリシーのローカル検証と実機レビューは別です。今回の公開先はユーザー所有の**非公開GitHubリポジトリ**だけで、ストア公開は行っていません。
-
-## License / provenance
-
-アプリはMIT。テンプレートの著作権表示を維持しています。libvtermはMIT、端末用X11ビットマップフォントはpublic domainです。詳細は [third_party/README.md](third_party/README.md) と同梱ライセンスを参照してください。
-
-`assets/images/zrterm.png` はこのアプリ向けにAI生成した、仮想画面の一部分を表示して移動することを表す256×256アイコンです。テンプレートのHello World画像ではありません。リポジトリURLと過去の検証記録は改名せず履歴として保存します。
+アプリ、LVGL、libvtermはMIT、端末用X11 BDFはpublic domainです。Templateの著作権表示を維持し、LVGLの全文通知もDEBへ同梱します。詳細は[third_party/README.md](third_party/README.md)と同梱通知を参照してください。旧配布資産の公開除外とGit履歴中の旧Phosphor通知の追補は承認済み方針で、公開時の実行・最終照合は未完了です。アイコンは本アプリ向けにAI生成した256×256画像です。リポジトリ名とURLは変更しません。共有コード`ZRTM`は準備用設定で、予約・ストア掲載済みではありません。
 
 ## English summary
 
-ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Its command and Debian package name are now zrterm. The icon shows a small movable viewport within a larger virtual text screen. The PTY remains fixed at 80×25 with 50×15 or 40×12 cursor-following viewports. AUTO status is blue; MAN is amber. Fn+Q toggles follow, Fn+WASD pans, Fn+I/U selects large/compact, Fn+FZXC sends terminal arrows, and Fn+Esc exits. Ctrl+C remains terminal input. The user confirmed the v0.1.1 Sym fix on hardware; the new identity/icon still requires hardware confirmation. The repository URL and historical evidence are deliberately unchanged. Run with ordinary-user display/input permissions rather than starting an unintended root shell.
+ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Its 80×25 PTY is viewed through a movable 53×16 or 40×12 viewport. AUTO follows the terminal cursor; MAN lets you inspect another area without moving that cursor. Fn+Q switches modes, Fn+WASD pans and enters MAN, and the separate status band is blue for AUTO or amber for MAN. This is not scrollback. Fn+I/U selects the size, Fn+FZXC sends terminal arrows, and Ctrl+C remains terminal input. Esc is sent immediately; hold unmodified Esc for 3 seconds to exit, with a remaining-time overlay after 1 second and release-to-cancel. Fn+Esc still exits immediately.
 
-The user adopted v0.1.5's missing-glyph-only installed-system-font fallback on 2026-11-28. v0.1.6 retains it, starts the child shell/command in HOME (without changing the GUI cwd), and sends Shift+Space as an ordinary space while retaining Ctrl/Alt behavior. No Japanese font is bundled or downloaded. Adoption is not a developer-side hardware performance benchmark.
-
-## SDL/PTY integration tests
-
-ウィンドウ操作と実PTYを使う統合テストは、Linux上のXvfb・xdotool・libXtst・Vim・Python3で再実行できます。通常のビルド/実行ではこれらのテスト用依存は不要です。
-
-```sh
-sudo apt install xvfb xdotool libxtst6 vim python3-pil
-xvfb-run -a python3 tests/test_simulator.py
-# Noto CJKが既に存在する環境で、補完ON/OFFと日本語字形を比較
-xvfb-run -a python3 tests/test_japanese_rendering.py
-# 特定のケースのみ
-xvfb-run -a python3 tests/test_simulator.py --only 'PTY size'
-```
-
-テストのFn操作は単一の右Alt実キーコードをXTestで注入します。名前付きの `xdotool Alt_R` がXvfbで余計な左Altを補助注入するケースを避け、実アプリのAlt入力を誤って除去しないためです。テスト成果物は `build/simulator-tests/` に保存します。
+The current implementation has been designated version `1.0`, with the same functionality as the accepted preview2 and only a version-number update. The final distribution is still being assembled as an unpublished preparation build; external publication, Git commit/push, releases, and store submission are not authorized. Device reports and the accepted English-subtitled demo were recorded with preview2, not 1.0. They do not establish individual Fn+Esc, all-key, performance, or long-term stability testing. Missing BDF glyphs use installed system fonts only; no Japanese font is bundled or downloaded. Rogue is playable to some extent as an optional external command (`sudo apt install bsdgames-nonfree`), without a full-compatibility guarantee. Run ZRTerm as an ordinary user with display/input permissions, not as an unintended root shell.

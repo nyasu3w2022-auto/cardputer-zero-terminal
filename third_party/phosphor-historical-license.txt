@@ -1,0 +1,91 @@
+HISTORICAL PHOSPHOR FONT NOTICES
+===============================
+
+These supplemental notices apply to assets/fonts/Phosphor-Fill.ttf retained
+in the Git history and tags for ZRTerm / Cardputer Zero Terminal v0.1.0,
+v0.1.1, v0.1.2, v0.1.3 and v0.1.4, and to that font in the corresponding
+historical DEB and source distributions. The historical font notice was
+truncated. These notices preserve the complete upstream texts below.
+
+The font is not bundled in the current application. This notice does not
+restore the font, rewrite historical Git objects or alter any previously
+created DEB or source archive. It is not a statement that those artifacts
+have been automatically corrected or that all past distribution issues have
+been legally resolved.
+
+Historical font identity:
+  Path: assets/fonts/Phosphor-Fill.ttf
+  Family: Phosphor-Fill
+  Font name-table version: Version 2.1
+  Size: 449252 bytes
+  Git blob: b02c4cb241bf88c7fc7b43af2f34e0f651c864fa
+  SHA-256: a53f5d2630cab5e3b7536ecb9d69d71519a2190298c22b1f8d770dd37bc2940a
+
+The file is byte-identical to src/fill/Phosphor-Fill.ttf in the official
+phosphor-icons/web repository at the v2.1.1 reference commit below. The same
+font also occurs in v2.1.2; the original download/package version is not
+inferred solely from this match. The historical font's nameID 14 points to
+the official phosphor-icons/homepage LICENSE. Both verified upstream
+copyright notices and their complete MIT texts are reproduced separately.
+See ../docs/historical-font-notice-ja.md for the historical release policy.
+
+1. Official webfont distribution notice
+--------------------------------------
+Source repository: https://github.com/phosphor-icons/web
+Verified content reference: v2.1.1
+Commit: 9634e6f3bccabbc1bf2c59dc283abd283d00946d
+Font source:
+https://raw.githubusercontent.com/phosphor-icons/web/9634e6f3bccabbc1bf2c59dc283abd283d00946d/src/fill/Phosphor-Fill.ttf
+License source:
+https://raw.githubusercontent.com/phosphor-icons/web/9634e6f3bccabbc1bf2c59dc283abd283d00946d/LICENSE
+
+MIT License
+
+Copyright (c) 2020-2021 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+2. Official notice referenced by the historical font
+---------------------------------------------------
+License URL stored in the font's nameID 14:
+https://raw.githubusercontent.com/phosphor-icons/homepage/master/LICENSE
+Historical fixed reference, last LICENSE update dated 2020-10-04:
+https://raw.githubusercontent.com/phosphor-icons/homepage/0c415aafd88c4255a5586dd9afc3b268a28fee3c/LICENSE
+
+MIT License
+
+Copyright (c) 2020 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

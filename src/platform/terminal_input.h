@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -12,12 +13,15 @@ enum class LocalAction {
 };
 
 struct TerminalInputEvent {
-    enum class Kind { Local, Key, Text };
+    enum class Kind { Local, Key, Text, QuitHold };
     Kind kind = Kind::Key;
     LocalAction action = LocalAction::ToggleFollow;
     VTermKey key = VTERM_KEY_NONE;
     VTermModifier modifiers = VTERM_MOD_NONE;
     std::string text;
+    // Absolute elapsed time from the original plain Esc down. Visible from
+    // 1000ms, capped at 3000ms; zero cancels previously visible progress.
+    std::uint32_t hold_elapsed_ms = 0;
 };
 
 using InputCallback = std::function<void(const TerminalInputEvent&)>;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "terminal_input.h"
+#include "escape_hold.h"
 
 #include <array>
 #include <cstdint>
@@ -51,6 +52,7 @@ private:
         bool quarantined = false;
         bool local = false;
         bool repeatable = false;
+        bool escape_hold = false;
         LocalAction action = LocalAction::ToggleFollow;
         unsigned int terminal_code = KEY_RESERVED;
         char symbol = 0;
@@ -77,6 +79,7 @@ private:
     std::uint64_t now_ = 0;
     std::uint64_t repeat_delay_ = 450;
     std::uint64_t repeat_period_ = 60;
+    EscapeHold escape_hold_;
 };
 
 } // namespace terminal

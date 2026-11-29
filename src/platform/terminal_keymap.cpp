@@ -165,6 +165,7 @@ TerminalKeymap::TerminalKeymap(InputCallback callback, bool cardputer)
     : callback_(std::move(callback)), cardputer_(cardputer) {}
 
 void TerminalKeymap::set_callback(InputCallback callback) {
+    escape_hold_.cancel(callback_);
     callback_ = std::move(callback);
 }
 
@@ -179,6 +180,7 @@ void TerminalKeymap::clear() {
     pending_scan_ = -1;
     dropping_ = needs_resync_ = false;
     now_ = 0;
+    escape_hold_.cancel(callback_);
 }
 
 void TerminalKeymap::synchronize(const std::vector<unsigned int>& keys,
@@ -360,13 +362,16 @@ void TerminalKeymap::process(const input_event& event, std::uint64_t now_ms) {
     }
     auto& press = presses_[captured_code];
     if (event.value == 0) {
+        const bool escape = press.escape_hold;
         press = {};
+        if (escape) escape_hold_.cancel(callback_);
         return;
     }
     if (event.value == 2) {
         // A repeat without the matching down is stale/lost input, not a new
         // shortcut. Quarantined keys stay inert until a complete release.
         if (!press.down || press.quarantined || (is_modifier(captured_code) && !press.symbol)) return;
+        if (press.escape_hold && escape_hold_.held()) return;
         if (press.local) {
             if (!press.repeatable || press.repeat_source == RepeatSource::Timer) return;
             press.repeat_source = RepeatSource::Kernel;
@@ -383,18 +388,24 @@ void TerminalKeymap::process(const input_event& event, std::uint64_t now_ms) {
         // not become locks. Actual logical Shift/Fn/Sym remain modifiers.
         if (event.code == KEY_CAPSLOCK) caps_ = !caps_;
         if (event.code == KEY_NUMLOCK && !cardputer_) num_ = !num_;
+        escape_hold_.cancel(callback_);
         return;
     }
     press.local = !press.symbol && local_action(event.code, scan, press.action);
     press.repeatable = press.local && is_pan(press.action);
     press.terminal_code = terminal_code(event.code, scan);
     press.next_repeat = now + repeat_delay_;
+    press.escape_hold = !press.local && !press.symbol && press.terminal_code == KEY_ESC &&
+        modifiers() == VTERM_MOD_NONE && !fn_active() && !sym_active() &&
+        !presses_[KEY_LEFTMETA].down && !presses_[KEY_RIGHTMETA].down;
+    if (press.escape_hold) escape_hold_.arm(now);
     emit_press(press);
 }
 
 void TerminalKeymap::advance(std::uint64_t now_ms) {
     const auto now = update_time(now_ms);
     if (dropping_ || needs_resync_) return;
+    escape_hold_.advance(now, callback_);
     for (auto& press : presses_) {
         if (!press.down || press.quarantined || !press.repeatable ||
             press.repeat_source == RepeatSource::Kernel || now < press.next_repeat)

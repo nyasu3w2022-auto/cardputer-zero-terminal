@@ -9,6 +9,7 @@ Use repository presets rather than custom build directories:
 - device presets: `cp0-native` and `cp0-cross`;
 - release workflow: `cp0-cross-package`;
 - Debian package output from ZRTerm v0.1.5: `dist/<PROJECT_NAME>_<version>-<revision>_arm64.deb`; earlier previews used `<APP_DISPLAY_NAME>_<version>_<revision>_arm64.deb` and remain unchanged.
+- Formal releases with an empty `APP_DEBIAN_REVISION` use `dist/<PROJECT_NAME>_<version>_arm64.deb`, starting with `zrterm_1.0_arm64.deb`.
 
 `cmake/cm0-package.cmake` is the installation/package contract. `app-builder.json` is the final
 upload/store contract. Neither replaces the other.

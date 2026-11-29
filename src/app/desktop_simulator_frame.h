@@ -10,6 +10,7 @@
 
 #include "lvgl.h"
 #include "terminal_input.h"
+#include "escape_hold.h"
 
 #include <cstdint>
 #include <memory>
@@ -56,6 +57,7 @@ private:
     SDL_Texture* load_png_texture(const char* path);
     void handle_event(const SDL_Event& event, bool& running);
     void handle_terminal_key(const SDL_Event& event);
+    void quarantine_terminal_keys();
     void update_pointer(int32_t window_x, int32_t window_y, bool pressed);
     void emit_physical_key(int32_t sdl_key, bool pressed);
     void render();
@@ -65,9 +67,12 @@ private:
         terminal::TerminalInputEvent event{};
         bool emit{false};
         bool suppress_text{false};
+        bool quarantined{false};
+        bool escape_hold{false};
         std::string suppressed_text;
     };
     terminal::InputCallback terminal_input_callback_;
+    terminal::EscapeHold terminal_escape_hold_;
     std::unordered_map<int32_t, TerminalPress> terminal_pressed_keys_;
     std::string terminal_suppressed_text_;
     uint16_t terminal_sdl_modifiers_{0};

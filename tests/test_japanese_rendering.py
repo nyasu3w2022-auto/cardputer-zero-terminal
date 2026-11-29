@@ -50,6 +50,14 @@ def frame(columns):
     put(10, 4, '?Q')
     # Wide lead at the viewport's final cell: only its left half is visible.
     put(10, columns - 1, '日')
+    if columns == 53:
+        # Exact new boundary cells, plus an off-viewport row with a contrasting background.
+        put(12, 0, colors + 'X')
+        put(12, 52, colors + 'X')
+        put(15, 0, colors + ' '*53)
+        put(15, 0, colors + 'X')
+        put(15, 52, colors + 'X')
+        put(16, 0, '\x1b[48;2;200;30;60m' + ' '*80)
     # The PTY is still 80 columns: a wide glyph cannot begin in its final cell.
     put(10, 79, '日W')  # wraps to row 11, with W in terminal column 2
     return ''.join(parts)
@@ -64,7 +72,7 @@ def run(binary, output, mode, tag, options):
              's=struct.unpack("HHHH",fcntl.ioctl(0,termios.TIOCGWINSZ,b"\\0"*8)); '
              f'open({str(size)!r},"w").write(json.dumps(list(s[:2]))); '
              'time.sleep(0.08); '
-             f'os.write(1,{frame(50 if mode == "compact" else 40).encode("utf-8")!r}); '
+             f'os.write(1,{frame(53 if mode == "compact" else 40).encode("utf-8")!r}); '
              'time.sleep(3)')
     argv = [str(binary), '--capture', str(capture), '--state-file', str(state),
             '--quit-after', '1000'] + (['--large'] if mode == 'large' else [])
@@ -75,7 +83,7 @@ def run(binary, output, mode, tag, options):
     assert capture.is_file() and state.is_file(), f'{name}: missing capture/state'
     actual = json.loads(state.read_text())
     assert json.loads(size.read_text()) == [25, 80], f'{name}: real PTY dimensions changed'
-    expected = (50, 15) if mode == 'compact' else (40, 12)
+    expected = (53, 16) if mode == 'compact' else (40, 12)
     assert (actual['terminal_columns'], actual['terminal_rows']) == (80, 25), actual
     assert (actual['columns'], actual['rows']) == expected, actual
     assert (actual['x'], actual['y'], actual['cursor_col'], actual['cursor_row']) == (0, 0, 3, 11), actual
@@ -108,7 +116,7 @@ def blended(image, foreground, background):
 
 
 def matrix(binary, output, mode):
-    cw, ch, left, columns, rows = ((6, 10, 10, 50, 15) if mode == 'compact'
+    cw, ch, left, columns, rows = ((6, 10, 1, 53, 16) if mode == 'compact'
                                   else (8, 13, 0, 40, 12))
     missing = output / 'deliberately-missing-font.ttf'
     assert not missing.exists(), f'Remove unexpected file before running: {missing}'
@@ -123,6 +131,29 @@ def matrix(binary, output, mode):
 
     def passed(label, condition):
         check(mode + ': ' + label, condition)
+
+    right, terminal_bottom, status_top = left + columns*cw, rows*ch, 170-ch
+    passed('terminal and status have exact nonoverlapping vertical bounds',
+           (terminal_bottom, status_top) == ((160, 160) if mode == 'compact' else (156, 157)))
+    for tag, image in [('auto', auto), ('disabled', old), ('missing', absent),
+                       ('explicit', explicit), ('repeat', repeat)]:
+        status_fg = (255, 188, 112) if tag == 'missing' else (135, 210, 255)
+        passed(tag + ': status AUTO background fills exact viewport width',
+               set(image.crop((left, status_top, right, 170)).getdata()) == {status_fg, (20, 25, 32)} and
+               set(image.crop((right-cw, status_top, right, 170)).getdata()) == {(20, 25, 32)})
+        if mode == 'compact':
+            passed(tag + ': left and right one-pixel borders remain black for all 170 rows',
+                   (left, right) == (1, 319) and
+                   all(set(image.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)} for x in (0, 319)))
+            passed(tag + ': 53rd column and 16th row glyphs are byte-identical to visible oracle',
+                   any(mask(cell(image, 12, 0), BG)) and
+                   all(same(cell(image, 12, 0), cell(image, row, col))
+                       for row, col in ((12, 52), (15, 0), (15, 52))))
+            passed(tag + ': final terminal row reaches y159 without gap or status overlap',
+                   set(image.crop((7, 150, 313, 160)).getdata()) == {BG})
+        else:
+            passed(tag + ': large one-pixel vertical gap remains black',
+                   set(image.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)})
 
     passed('missing Japanese replaces question marks',
            all(not same(cell(auto, 1, col, 2), cell(old, 1, col, 2)) and
@@ -157,7 +188,8 @@ def matrix(binary, output, mode):
            same(cell(auto, 10, 0, 2), cell(auto, 10, 4, 2)) and
            same(cell(auto, 10, 0, 2), cell(old, 10, 0, 2)))
     passed('wide glyph clips at viewport right edge without wrapping there',
-           same(cell(auto, 10, columns-1), cell(auto, 1, 0)))
+           same(cell(auto, 10, columns-1), cell(auto, 1, 0)) and
+           same(cell(auto, 11, columns-1), cell(old, 11, columns-1)))
     passed('wide glyph wraps at real PTY column 80, not viewport width',
            same(cell(auto, 11, 0, 2), cell(auto, 1, 0, 2)) and
            same(cell(auto, 11, 2), cell(auto, 2, 10)))

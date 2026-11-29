@@ -10,6 +10,7 @@
 
 #include "lvgl.h"
 #include "terminal_input.h"
+#include "escape_hold.h"
 
 #include <cstdint>
 #include <string>
@@ -64,6 +65,7 @@ private:
     uint32_t held_pointer_key_{0};
     Mode mode_{Mode::Base};
     terminal::InputCallback terminal_input_callback_;
+    terminal::EscapeHold pointer_escape_hold_;
     terminal::TerminalInputEvent pointer_repeat_event_{};
     VTermModifier physical_modifiers_{VTERM_MOD_NONE};
     bool physical_fn_active_{false};

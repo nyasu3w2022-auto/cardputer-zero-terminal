@@ -1,0 +1,63 @@
+ZRTerm 0.1.7-preview2 — local hold-Esc exit evaluation build, 2026-11-29
+Base commit: 9168d49ab5d0bd083d1c406f4289052af2a79d4d (v0.1.6), with uncommitted local changes.
+Scope: retain user-accepted compact 53x16, large 40x12 and fixed virtual PTY 80x25;
+add unmodified Esc hold-to-exit (visible at 1000 ms; shutdown at 3000 ms from initial down).
+First Esc reaches the terminal immediately; eligible hold repeats are suppressed.
+Release cancels; Fn+Esc remains immediate one-shot quit. Modified Esc never arms.
+Modifiers during hold, input clear/close/resync/SYN_DROPPED and SDL focus loss cancel.
+Evdev, SDL physical keys and SDL virtual pointer key share the same monotonic timer.
+Overlay is opaque with existing 8x13 BDF text in both modes, outside the status band.
+Remaining bar is full at 1000 ms and empty at 3000 ms; release restores exact baseline pixels.
+Existing Japanese missing-only installed-font fallback, HOME startup, Shift+Space,
+Fn/Sym, compact borders/status and AUTO/MAN palette are retained.
+Store descriptions in English/Japanese/Simplified Chinese now explain AUTO/MAN together.
+Rogue is an optional external command example, never bundled or added to Depends.
+No Git commit/push/tag/Release, visibility change, old asset change or store submission.
+No package installation or ARM execution on the development host.
+The user-accepted preview1 DEB is preserved byte-for-byte; previous v0.1.6 artifacts remain unchanged.
+
+Completed build and test results (2026-11-29, before packaging):
+PASS CMake Linux and cp0-cross caches explicitly configured with APP_DEBIAN_REVISION=preview2.
+PASS Linux Debug and ARM64 Release build; the device output is a real ELF64 AArch64 executable.
+PASS CTest 6/6: terminal_core, pty_session, terminal_input, bitmap_font,
+     system_font_fallback and terminal_rendering.
+PASS core 15/15: geometry/clamps/follow/zoom, fixed 80x25, ANSI/UTF-8, Shift+Space and keys.
+PASS PTY 12/12: HOME/PWD/cwd, parent preservation, invalid HOME, queues and process-group cleanup.
+PASS input 34/34: existing 24 plus 10 Esc-hold groups; exact 999/1000/2999/3000 boundaries,
+     cancellation/rearm, duplicate/repeat/orphan, held-at-open quarantine, modifier and resync,
+     monotonic/overflow handling and callback cancellation without a stale Quit.
+PASS rendering: both viewport modes; exact independent BDF text/bar pixel oracles,
+     0/1/999/1000/1001/1099/1100/2000/2999/3000/3001/UINT32_MAX ms,
+     outside-overlay/status invariance, warning/mode preservation and exact cancellation restore.
+PASS SDL/real PTY integration 29/29: all previous 20 controls/geometry/status/PTY/Vim checks,
+     plus immediate short Esc byte without repeat flood or delayed quit, native overlay snapshots,
+     exact cancel restore, 3-second quit, focus-loss cancellation, release/rearm,
+     mid-hold Ctrl/Alt/Shift cancellation, Fn+Esc immediate and virtual Esc hold.
+PASS Japanese rendering integration 61/61: missing-only installed fonts, BDF/box invariance,
+     two-cell/fullwidth/marks/styles, exact borders/final row/column and real PTY wrapping.
+PASS all five large Japanese frames are pixel-byte-identical to v0.1.6:
+     auto, disabled, explicit, missing and repeat.
+PASS actual native 320x170 overlay inspection at elapsed 1320 and 2123 ms,
+     and cancelled-frame restoration. These are app captures, not synthetic illustrations.
+PASS manifest and saved official metadata policy before adding the sixth screenshot:
+     0 blockers/0 warnings; catalog snapshot 2026-11-27T19:18:44+08:00, not a reservation.
+
+Packaging order and record location:
+This log and packaged documents are finalized before CPack. The final archive is inspected
+read-only with the app-builder/package validator and 13 package identity groups, including
+actual ARM64 ELF, embedded hold-Esc help, asset/document/screenshot byte equality, full LVGL
+notice, no Rogue dependency, no service/migration/legacy links or Conflicts/Replaces/Provides.
+Those post-packaging results and the final DEB size/Installed-Size/SHA256 are recorded outside
+this package in the distribution SHA256SUMS and final-validation record, avoiding a
+self-referential package hash or a later mutation of its installed test log.
+
+Notes:
+The first SDL run stopped at a test-harness race: X found a window before it was mapped.
+The harness now waits for --onlyvisible before assigning focus. The complete 29-case rerun passed;
+no application assertion was weakened. The initial failure log is retained outside the package.
+Pillow reports getdata deprecation warnings; all pixel assertions passed.
+53x16 preview1 was accepted on the user's physical device. New preview2 hold-to-exit behavior
+has not yet been tested on that device. No performance or long-duration stability claim is made.
+Historical preview1 build log is retained as identity-v0.1.7-preview1.log.
+LVGL v9.5.0 full MIT notice is included; historical LVGL/Phosphor distribution choices remain
+pending the user's decision and separate authorization for any old Release changes.

@@ -96,10 +96,44 @@ void TerminalScreen::draw_system_glyph(const SystemGlyphMask& mask, int x, int y
     }
 }
 
+void TerminalScreen::draw_quit_hold_overlay(uint32_t elapsed_ms) {
+    if (elapsed_ms < 1000U) return;
+    // This transient UI never touches terminal cells or the mode-specific status.
+    // Use the existing 8x13 BDF in both modes, independent of system-font support.
+    constexpr int x = 24, y = 39, width = 272, height = 92;
+    constexpr uint32_t background = 0xff101820U, foreground = 0xffffffffU;
+    constexpr uint32_t accent = 0xffffbc70U, track = 0xff303a46U;
+    const uint32_t remaining_ms = 3000U - std::min(elapsed_ms, 3000U);
+    const uint32_t remaining_tenths = (remaining_ms + 99U) / 100U;
+    fill(x,y,width,height,foreground);
+    fill(x+2,y+2,width-4,height-4,background);
+    const auto centered_text = [&](const std::string& text, int top, uint32_t color) {
+        const int left = (kWidth - static_cast<int>(text.size())*8)/2;
+        for (size_t i = 0; i < text.size(); ++i)
+            draw_glyph(large_font_,large_font_.glyph(static_cast<uint8_t>(text[i])),
+                       left+static_cast<int>(i)*8,top,x+2,x+width-2,top,top+13,color,false);
+    };
+    centered_text("Hold ESC to exit",48,foreground);
+    char countdown[32];
+    std::snprintf(countdown,sizeof(countdown),"%u.%u s remaining",
+                  static_cast<unsigned>(remaining_tenths/10U),
+                  static_cast<unsigned>(remaining_tenths%10U));
+    centered_text(countdown,67,accent);
+    // The bar represents the same remaining two seconds as the adjacent text.
+    // Round up to retain one visible pixel until the hold is actually complete.
+    constexpr int bar_x = 48, bar_y = 87, bar_width = 224, bar_height = 12;
+    constexpr int inner_width = bar_width-4;
+    const int remaining_width = static_cast<int>((remaining_ms*inner_width+1999U)/2000U);
+    fill(bar_x,bar_y,bar_width,bar_height,foreground);
+    fill(bar_x+2,bar_y+2,inner_width,bar_height-4,track);
+    fill(bar_x+2,bar_y+2,remaining_width,bar_height-4,accent);
+    centered_text("Release ESC to cancel",108,foreground);
+}
+
 void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport, bool blink_on,
-                            const std::string& warning) {
+                            const std::string& warning, uint32_t quit_hold_elapsed_ms) {
     std::fill(pixels_.begin(), pixels_.end(), 0xff000000U);
-    const auto& font = viewport.mode() == ViewportMode::Compact50x15 ? compact_font_ : large_font_;
+    const auto& font = viewport.mode() == ViewportMode::Compact53x16 ? compact_font_ : large_font_;
     const int cw = viewport.cell_width(), ch = viewport.cell_height();
     const int left = (kWidth - viewport.columns()*cw)/2;
     const int right = left + viewport.columns()*cw;
@@ -191,6 +225,7 @@ void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport
     for (size_t i=0; i<text.size(); ++i)
         draw_glyph(font,font.glyph(static_cast<uint8_t>(text[i])),left+static_cast<int>(i)*cw,sy,left,right,sy,kHeight,
                    warning.empty()?status_fg:0xffffbc70U,false);
+    draw_quit_hold_overlay(quit_hold_elapsed_ms);
     lv_image_cache_drop(&descriptor_);
     lv_obj_invalidate(image_);
 }

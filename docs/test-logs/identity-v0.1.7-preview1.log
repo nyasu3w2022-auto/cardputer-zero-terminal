@@ -1,0 +1,37 @@
+ZRTerm 0.1.7-preview1 — local 53x16 evaluation build, 2026-11-29
+Base commit: 9168d49ab5d0bd083d1c406f4289052af2a79d4d (v0.1.6).
+Requested scope: compact viewport 53x16, same 6x10 BDF; large 40x12 and virtual PTY 80x25 unchanged.
+Native 320x170: terminal 318x160 with 1px side borders; status occupies y160..169.
+Existing Japanese missing-only fallback, HOME startup, Shift+Space, Fn/Sym and status palette retained.
+No Git commit/push/tag/Release, visibility change or store submission.
+No package installation or ARM execution on the development host.
+LVGL 9.5.0 full MIT notice added for this new DEB; upstream bytes verified identical.
+Other publication-review changes and historical artifact notices remain pending user review.
+Previous v0.1.6 DEB/source/SHA256SUMS preserved unchanged.
+
+Build and regression results (Linux checks completed 2026-11-29 14:08 JST):
+PASS CMake cp0-cross configured with APP_DEBIAN_REVISION=preview1.
+PASS CMake cp0-cross-rel ARM64 Release build; ELF64 AArch64 binary.
+PASS CMake linux-x86-64 configured with BUILD_TESTING=ON and APP_DEBIAN_REVISION=preview1.
+PASS CMake linux-x86-64-dbg build.
+PASS CTest 6/6: terminal_core, pty_session, terminal_input, bitmap_font, system_font_fallback, terminal_rendering.
+PASS core 15/15: viewport geometry/clamps/follow/zoom, fixed 80x25 wrapping and scrolling, Shift+Space, ANSI/UTF-8 and other keys.
+PASS PTY 12/12: HOME/PWD/actual cwd, unchanged parent cwd/environment, unset/empty/invalid HOME, shell, size, byte queue and cleanup.
+PASS input 24/24: Fn, Sym, key routing/modifiers/repeat and evdev cleanup.
+PASS SDL/real PTY integration 20/20: compact exact 53x16 geometry, pan/follow/zoom, physical key bytes, Shift+Space, size 25 80, Ctrl+C, Vim edit/save, exact AUTO/MAN status colors.
+PASS Japanese rendering integration 61/61: missing-only installed-font fallback; BDF ASCII/box drawing preservation; kana marks/styles; fullwidth two-cell allocation; clipped right edge versus real PTY column-80 wrap; exact compact borders/status/visible final row and column.
+PASS all five existing large40x12 Japanese captures are pixel-byte-identical to v0.1.6 (auto, disabled, explicit, missing, repeat).
+PASS manifest-only app-builder validation with new 320x170 screenshots.
+PASS actual app captures: terminal-53x16.png, terminal-53x16-man.png, terminal-japanese-53x16.png; 320x170 with exact black 1px side borders.
+PASS CPack created zrterm_0.1.7-preview1_arm64.deb.
+PASS manifest/package validator on the generated ARM64 DEB.
+PASS read-only package identity 13/13: control version/ARM ELF, runtime assets/fonts/docs/launcher, byte-identical full LVGL notice, no Conflicts/Replaces/Provides, no service/migration scripts or legacy command links.
+PASS saved official metadata policy: 0 blockers and 0 warnings; catalog snapshot 2026-11-27T19:18:44+08:00, not a live reservation.
+PASS SHA256 preservation of released v0.1.6 DEB, source tarball and SHA256SUMS.
+After this record is installed, final archive validation and SHA256 are retained outside the package to avoid a self-referential hash/log cycle.
+
+Environment limitations:
+ARM binary was cross-built and archive-inspected, not executed on the x86_64 development host.
+No new 53x16 physical-device test or performance measurement is claimed; real-device visual evaluation remains for the user.
+Pillow emits a getdata deprecation warning in pixel tests; all assertions passed.
+Store collision/policy snapshots are not reservations or proof of submission acceptance.

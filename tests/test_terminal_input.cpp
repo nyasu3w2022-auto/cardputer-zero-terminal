@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -62,6 +63,14 @@ struct Harness {
         CHECK(events[index].text.empty());
         CHECK(events[index].modifiers == modifiers);
     }
+    void hold(std::size_t index, std::uint32_t elapsed) const {
+        CHECK(index < events.size());
+        CHECK(events[index].kind == Kind::QuitHold);
+        CHECK(events[index].hold_elapsed_ms == elapsed);
+        CHECK(events[index].key == VTERM_KEY_NONE);
+        CHECK(events[index].modifiers == VTERM_MOD_NONE);
+        CHECK(events[index].text.empty());
+    }
 };
 
 void defaults() {
@@ -70,6 +79,7 @@ void defaults() {
     CHECK(event.key == VTERM_KEY_NONE);
     CHECK(event.modifiers == VTERM_MOD_NONE);
     CHECK(event.text.empty());
+    CHECK(event.hold_elapsed_ms == 0);
     Harness h;
     CHECK(!h.map.fn_active());
     CHECK(!h.map.sym_active());
@@ -583,6 +593,287 @@ void malformed_and_callback_reentrancy() {
     CHECK(emitted == 1);
 }
 
+void escape_hold_exact_boundaries() {
+    for (bool cardputer : {false, true}) {
+        Harness h(cardputer);
+        h.key(KEY_ESC, 1, 42);
+        CHECK(h.events.size() == 1);
+        h.special(0, VTERM_KEY_ESCAPE);
+        h.map.advance(42 + 999);
+        CHECK(h.events.size() == 1);
+        h.map.advance(42 + 1000);
+        CHECK(h.events.size() == 2);
+        h.hold(1, 1000);
+        h.map.advance(42 + 1000);
+        h.map.advance(42 + 998); // neither duplicate nor backwards time emits
+        CHECK(h.events.size() == 2);
+        h.map.advance(42 + 2999);
+        CHECK(h.events.size() == 3);
+        h.hold(2, 2999);
+        h.map.advance(42 + 3000);
+        CHECK(h.events.size() == 5);
+        h.hold(3, 3000);
+        h.local(4, LocalAction::Quit);
+        h.key(KEY_ESC, 2, 4000);
+        h.key(KEY_ESC, 1, 4001);
+        h.map.advance(10000);
+        CHECK(h.events.size() == 5); // completed hold cannot flood Esc or Quit
+        h.key(KEY_ESC, 0, 10001);
+        CHECK(h.events.size() == 6);
+        h.hold(5, 0);
+        h.map.advance(20000);
+        CHECK(h.events.size() == 6);
+    }
+}
+
+void escape_hold_short_and_cancel_rearm() {
+    for (auto elapsed : {0U, 999U, 1000U, 2999U}) {
+        Harness h;
+        h.key(KEY_ESC, 1, 10);
+        h.map.advance(10 + elapsed);
+        h.key(KEY_ESC, 0, 10 + elapsed);
+        const std::size_t expected = elapsed < 1000 ? 1 : 3;
+        CHECK(h.events.size() == expected);
+        if (elapsed >= 1000) {
+            h.hold(1, elapsed);
+            h.hold(2, 0);
+        }
+        const auto start = 20 + elapsed;
+        h.key(KEY_ESC, 1, start);
+        h.special(expected, VTERM_KEY_ESCAPE);
+        h.map.advance(start + 999);
+        CHECK(h.events.size() == expected + 1);
+        h.map.advance(start + 1000);
+        h.hold(expected + 1, 1000);
+        h.map.advance(start + 3000);
+        h.hold(expected + 2, 3000);
+        h.local(expected + 3, LocalAction::Quit);
+        CHECK(h.events.size() == expected + 4);
+    }
+    Harness queued_release;
+    queued_release.key(KEY_ESC, 1, 0);
+    queued_release.key(KEY_ESC, 0, 3000);
+    queued_release.map.advance(4000);
+    CHECK(queued_release.events.size() == 1); // drain release before polling
+}
+
+void escape_hold_repeat_duplicate_and_orphan() {
+    Harness h;
+    h.key(KEY_ESC, 0, 0);
+    h.key(KEY_ESC, 2, 1);
+    h.map.advance(10000);
+    CHECK(h.events.empty());
+    h.key(KEY_ESC, 1, 10010);
+    h.key(KEY_ESC, 1, 10999);
+    h.key(KEY_ESC, 2, 11000);
+    h.map.advance(11009);
+    CHECK(h.events.size() == 1);
+    h.map.advance(11010);
+    h.hold(1, 1000); // duplicates/repeats did not restart the original press
+    h.key(KEY_ESC, 2, 12000);
+    h.map.advance(13010);
+    CHECK(h.events.size() == 4);
+    h.hold(2, 3000);
+    h.local(3, LocalAction::Quit);
+}
+
+void escape_hold_modified_never_arms() {
+    const std::pair<unsigned short, VTermModifier> modifiers[] = {
+        {KEY_LEFTSHIFT, VTERM_MOD_SHIFT}, {KEY_RIGHTSHIFT, VTERM_MOD_SHIFT},
+        {KEY_LEFTCTRL, VTERM_MOD_CTRL}, {KEY_RIGHTCTRL, VTERM_MOD_CTRL},
+        {KEY_LEFTALT, VTERM_MOD_ALT}, {KEY_RIGHTALT, VTERM_MOD_ALT}
+    };
+    for (bool cardputer : {false, true}) {
+        for (const auto& modifier : modifiers) {
+            Harness h(cardputer);
+            h.key(modifier.first, 1, 0);
+            h.key(KEY_ESC, 1, 10);
+            h.key(KEY_ESC, 2, 500);
+            h.map.advance(5000);
+            CHECK(h.events.size() == 2);
+            h.special(0, VTERM_KEY_ESCAPE, modifier.second);
+            h.special(1, VTERM_KEY_ESCAPE, modifier.second);
+            h.key(modifier.first, 0, 5001);
+            h.map.advance(10000); // modifier release cannot retroactively arm
+            h.key(KEY_ESC, 2, 10001);
+            h.special(2, VTERM_KEY_ESCAPE);
+            CHECK(h.events.size() == 3);
+        }
+    }
+}
+
+void escape_hold_modifier_mid_hold_capture() {
+    for (auto modifier : {KEY_LEFTSHIFT, KEY_RIGHTSHIFT, KEY_LEFTCTRL, KEY_RIGHTCTRL,
+                          KEY_LEFTALT, KEY_RIGHTALT, KEY_DVD, KEY_CD, KEY_LEFTMETA,
+                          KEY_CAPSLOCK}) {
+        for (auto elapsed : {999U, 1000U, 2999U}) {
+            Harness h;
+            h.key(KEY_ESC, 1, 0);
+            h.map.advance(elapsed);
+            h.key(modifier, 1, elapsed);
+            std::size_t expected = elapsed < 1000 ? 1 : 3;
+            CHECK(h.events.size() == expected);
+            if (elapsed >= 1000) h.hold(2, 0);
+            h.key(KEY_ESC, 2, 3000);
+            h.special(expected, VTERM_KEY_ESCAPE, h.map.modifiers());
+            h.key(modifier, 0, 3001);
+            h.map.advance(10000);
+            CHECK(h.events.size() == expected + 1);
+            h.key(KEY_ESC, 2, 10001);
+            h.special(expected + 1, VTERM_KEY_ESCAPE);
+        }
+    }
+}
+
+void escape_hold_snapshot_quarantine() {
+    for (const auto& keys : {std::vector<unsigned int>{KEY_ESC},
+                             std::vector<unsigned int>{KEY_DVD, KEY_ESC}}) {
+        Harness h;
+        h.map.synchronize(keys);
+        h.key(KEY_ESC, 1, 0);
+        h.key(KEY_ESC, 2, 1000);
+        h.map.advance(10000);
+        CHECK(h.events.empty());
+        h.key(KEY_ESC, 0, 10001);
+        h.key(KEY_DVD, 0, 10002);
+        h.key(KEY_ESC, 1, 10003);
+        h.map.advance(11003);
+        CHECK(h.events.size() == 2);
+        h.special(0, VTERM_KEY_ESCAPE);
+        h.hold(1, 1000);
+    }
+}
+
+void escape_hold_dropped_and_resync_cancel() {
+    for (auto elapsed : {999U, 1000U, 2999U}) {
+        Harness h;
+        h.key(KEY_ESC, 1, 0, 0x40);
+        h.map.advance(elapsed);
+        h.raw(EV_SYN, SYN_DROPPED, 0, elapsed);
+        const std::size_t expected = elapsed < 1000 ? 1 : 3;
+        CHECK(h.events.size() == expected);
+        if (elapsed >= 1000) h.hold(2, 0);
+        h.key(KEY_ESC, 1, 3000, 0x40);
+        h.key(KEY_ESC, 2, 3001, 0x40);
+        h.map.advance(5000);
+        CHECK(h.events.size() == expected);
+        h.raw(EV_SYN, SYN_REPORT, 0, 5001);
+        CHECK(h.map.needs_resync());
+        h.map.synchronize({KEY_ESC});
+        h.key(KEY_ESC, 1, 5002);
+        h.key(KEY_ESC, 2, 6000);
+        h.map.advance(10000);
+        CHECK(h.events.size() == expected);
+        h.key(KEY_ESC, 0, 10001);
+        h.key(KEY_ESC, 1, 10002);
+        h.map.advance(13002);
+        h.special(expected, VTERM_KEY_ESCAPE);
+        h.hold(expected + 1, 3000); // delayed poll emits final once, no catch-up
+        h.local(expected + 2, LocalAction::Quit);
+        CHECK(h.events.size() == expected + 3);
+    }
+    Harness snapshot;
+    snapshot.key(KEY_ESC, 1, 0);
+    snapshot.map.advance(1000);
+    snapshot.map.synchronize({KEY_ESC});
+    snapshot.hold(2, 0);
+    snapshot.map.advance(10000);
+    CHECK(snapshot.events.size() == 3);
+}
+
+void escape_hold_clear_and_profile_cancel() {
+    for (int method = 0; method < 4; ++method) {
+        for (auto elapsed : {999U, 1000U}) {
+            Harness h;
+            h.key(KEY_ESC, 1, 0);
+            h.map.advance(elapsed);
+            if (method == 0) h.map.clear();
+            if (method == 1) h.map.set_cardputer(false);
+            if (method == 2) h.map.synchronize({});
+            if (method == 3) h.map.set_callback({});
+            const std::size_t expected = elapsed < 1000 ? 1 : 3;
+            CHECK(h.events.size() == expected);
+            if (elapsed >= 1000) h.hold(2, 0);
+            h.map.clear(); // repeat cleanup must not emit another cancellation
+            h.key(KEY_ESC, 2, 3000);
+            h.map.advance(10000);
+            CHECK(h.events.size() == expected);
+        }
+    }
+}
+
+void escape_hold_monotonic_and_overflow_safe() {
+    Harness h;
+    h.map.advance(5000);
+    h.key(KEY_ESC, 1, 4000); // clamped press starts at 5000
+    h.map.advance(5999);
+    CHECK(h.events.size() == 1);
+    h.map.advance(6000);
+    h.hold(1, 1000);
+    h.map.advance(3000);
+    CHECK(h.events.size() == 2);
+    h.map.advance(7999);
+    h.hold(2, 2999);
+    h.map.advance(8000);
+    h.hold(3, 3000);
+    h.local(4, LocalAction::Quit);
+
+    Harness max;
+    const auto end = std::numeric_limits<std::uint64_t>::max();
+    max.key(KEY_ESC, 1, end - 3000);
+    max.map.advance(end - 2001);
+    CHECK(max.events.size() == 1);
+    max.map.advance(end - 2000);
+    max.hold(1, 1000);
+    max.map.advance(end - 1);
+    max.hold(2, 2999);
+    max.map.advance(end);
+    max.hold(3, 3000);
+    max.local(4, LocalAction::Quit);
+    max.map.advance(end);
+    CHECK(max.events.size() == 5);
+}
+
+void escape_hold_callback_cancellation_no_stale_quit() {
+    TerminalKeymap map;
+    std::vector<TerminalInputEvent> events;
+    map.set_callback([&](const TerminalInputEvent& event) {
+        events.push_back(event);
+        if (event.kind == Kind::QuitHold && event.hold_elapsed_ms == 3000) {
+            map.clear();
+            map.set_callback({});
+        }
+    });
+    input_event event{};
+    event.type = EV_KEY; event.code = KEY_ESC; event.value = 1;
+    map.process(event, 0);
+    map.advance(3000);
+    CHECK(events.size() == 3); // initial Esc, final progress, cancellation
+    CHECK(events[0].kind == Kind::Key);
+    CHECK(events[1].kind == Kind::QuitHold && events[1].hold_elapsed_ms == 3000);
+    CHECK(events[2].kind == Kind::QuitHold && events[2].hold_elapsed_ms == 0);
+    map.advance(10000);
+    CHECK(events.size() == 3);
+
+    // Shared timer used by SDL/virtual keys follows the same boundary contract.
+    EscapeHold timer;
+    events.clear();
+    InputCallback callback = [&](const TerminalInputEvent& e) { events.push_back(e); };
+    timer.arm(100);
+    timer.arm(900); // a duplicate cannot restart a live timer
+    timer.advance(1099, callback);
+    CHECK(events.empty());
+    timer.advance(1100, callback);
+    timer.advance(1100, callback);
+    timer.advance(50, callback);
+    CHECK(events.size() == 1 && events[0].hold_elapsed_ms == 1000);
+    timer.cancel(callback); // focus loss / pointer release / input detach
+    timer.cancel(callback);
+    timer.advance(10000, callback);
+    CHECK(events.size() == 2 && events[1].hold_elapsed_ms == 0);
+    CHECK(!timer.held());
+}
+
 void evdev_failure_and_cleanup_without_devices() {
     TerminalEvdevInput input;
     CHECK(!input.active());
@@ -630,6 +921,16 @@ int main() {
         {"SYN_DROPPED resync", syn_dropped_resync_no_ghosts},
         {"scan consumption", scan_consumption_and_routing},
         {"invalid events and callback mutation", malformed_and_callback_reentrancy},
+        {"Esc hold exact boundaries and one-shot", escape_hold_exact_boundaries},
+        {"Esc hold short/cancel/rearm", escape_hold_short_and_cancel_rearm},
+        {"Esc hold duplicate/repeat/orphan", escape_hold_repeat_duplicate_and_orphan},
+        {"modified Esc never arms", escape_hold_modified_never_arms},
+        {"Esc hold mid-modifier route capture", escape_hold_modifier_mid_hold_capture},
+        {"Esc held-at-open quarantine", escape_hold_snapshot_quarantine},
+        {"Esc SYN_DROPPED/resync cancellation", escape_hold_dropped_and_resync_cancel},
+        {"Esc clear/profile cancellation", escape_hold_clear_and_profile_cancel},
+        {"Esc monotonic/overflow safety", escape_hold_monotonic_and_overflow_safe},
+        {"Esc callback cancellation and shared timer", escape_hold_callback_cancellation_no_stale_quit},
         {"evdev failure cleanup", evdev_failure_and_cleanup_without_devices}
     };
     int passed = 0;

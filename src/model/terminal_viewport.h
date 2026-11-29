@@ -2,7 +2,7 @@
 
 namespace terminal {
 
-enum class ViewportMode { Compact50x15, Large40x12 };
+enum class ViewportMode { Compact53x16, Large40x12 };
 
 // Pure viewport policy. No PTY, terminal, drawing, timer or input side effects.
 class Viewport {
@@ -28,7 +28,7 @@ private:
     int x_ = 0;
     int y_ = 0;
     bool following_ = true;
-    ViewportMode mode_ = ViewportMode::Compact50x15;
+    ViewportMode mode_ = ViewportMode::Compact53x16;
 };
 
 } // namespace terminal

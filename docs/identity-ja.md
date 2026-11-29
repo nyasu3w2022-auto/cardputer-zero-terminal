@@ -1,6 +1,37 @@
-# v0.1.4 — ZRTermの識別名と手動削除方針
+# 1.0 — ZRTermの識別名と手動削除方針
 
-この文書はv0.1.4の履歴記録です。最新のプレビューv0.1.6は[リリースノート](release-notes-ja.md)を参照してください。コマンド・パッケージ識別名と手動削除方針は維持しますが、現行のDEB名は`zrterm_0.1.6-rev1_arm64.deb`です。未使用だった予約設定はその後mainから除去し、今はパッケージへ含めません。v0.1.5の日本語補完は2026-11-28にユーザーが採用しました。
+現行実装の正式版番号は`1.0`です。採用済みpreview2から機能は変更せず、版番号と配布準備文書のみを更新します。正式配布物を組み立て中の未公開の準備版であり、外部公開、Git commit／push、タグ・Release作成、GitHubのpublic化、ストア提出は未承認です。GitHub上の既存Releaseはv0.1.6のままです。
+
+## 1.0で使う識別名
+
+表示名は**ZRTerm**、実行名・Debianパッケージ名は**zrterm**、共有コードは**ZRTM**です。CMakeプロジェクトとターゲット、vcpkg、app-builderの`package_name`／`bin_name`、ログタグの識別名は維持します。GitHubリポジトリ`nyasu3w2022-auto/cardputer-zero-terminal`とURLも変更しません。共有コードは準備用設定で、予約・ストア掲載済みではありません。
+
+```text
+表示名:                  ZRTerm
+実行ファイル:            /usr/bin/zrterm
+アセット:                /usr/share/zrterm/
+ドキュメント:            /usr/share/doc/zrterm/
+ランチャーエントリ:      /usr/share/APPLaunch/applications/zrterm.desktop
+ランチャーの実画像:      /usr/share/APPLaunch/share/images/zrterm.png
+CMake PROJECT_VERSION:   1.0
+app-builder version:     1.0
+APP_DEBIAN_REVISION:      空文字
+DEB:                     zrterm_1.0_arm64.deb
+Debianの版数:            1.0
+ヘルプの版表示:          ZRTerm 1.0
+```
+
+上記は1.0の組み立て仕様です。生成物の実測照合結果は、完了後に[test-logs/identity-v1.0.log](test-logs/identity-v1.0.log)へ新規記録する予定で、ここでは成功件数を推測しません。ビルド例では既存キャッシュでも`-DAPP_DEBIAN_REVISION=`を明示し、出力を`dist/zrterm_1.0_arm64.deb`とします。容量・SHAは配布物の外側の記録と別添`SHA256SUMS`へ記録し、同梱文書へ自己参照として埋め込みません。
+
+ランチャーは`Name=ZRTerm`、`Exec=/usr/bin/zrterm`、`Icon=share/images/zrterm.png`です。旧予約設定は既に除去済みで、現行パッケージには含めません。起動設定は引数で指定します。旧パッケージの手動削除方針を維持し、`Conflicts`／`Replaces`／`Provides`、移行処理、旧名互換リンク、削除スクリプトは追加しません。
+
+実機報告はpreview2での53×16／40×12、短いEsc、約1秒のバー表示と途中解除、約3秒の終了、およびFn+QとFn+WASDを含む通常利用に関するものです。1.0自体の実機確認やFn+Escの個別確認、全キー・性能・長期安定性の検証とは扱いません。採用済み英語字幕動画もpreview2撮影であり、1.0とは機能が同じです。
+
+preview1・preview2・旧v0.1.6の成果物、過去のログ、Git履歴とタグは維持します。旧Release添付資産の公開除外と旧Phosphor全文通知の追補は承認済み方針で、公開時の実行・最終照合は未完了です。以下の旧版記録は当時の仕様として保存し、現在の配布仕様と混同しません。
+
+## v0.1.4 — ZRTermの識別名と手動削除方針（履歴）
+
+この文書はv0.1.4の履歴記録です。今回のローカル53×16評価版は[確認手順](viewport-53x16-trial-ja.md)を参照してください。コマンド・パッケージ識別名と手動削除方針は維持しますが、評価DEB名は`zrterm_0.1.7-preview1_arm64.deb`です。未使用だった予約設定はその後mainから除去し、今はパッケージへ含めません。v0.1.5の日本語補完は2026-11-28にユーザーが採用しました。GitHub上の最新Releaseはv0.1.6のまま変更しません。
 
 表示名は **ZRTerm**、通常のソフトウェア識別名は **zrterm** です。GitHubリポジトリ `nyasu3w2022-auto/cardputer-zero-terminal` は指定どおり変更しません。v0.1.4は正式版ではなくプレビューです。
 

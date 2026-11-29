@@ -37,7 +37,7 @@
 #define APP_KEY_INPUT_DEVICE ""
 #endif
 #ifndef APP_VERSION
-#define APP_VERSION "0.1.6"
+#define APP_VERSION "1.0"
 #endif
 
 namespace app {
@@ -59,7 +59,7 @@ void help() {
         "Usage: zrterm [options] [-- command [args...]]\n"
         "  --input PATH       Explicit evdev keyboard (auto-detect by default)\n"
         "  --no-grab          Do not exclusively grab keyboard (media keys may leak)\n"
-        "  --large            Start in 40x12 mode (default: 50x15)\n"
+        "  --large            Start in 40x12 mode (default: 53x16)\n"
         "  --fb PATH          Framebuffer device in fbdev builds\n"
         "  --drm PATH         DRM device in DRM builds\n"
         "  --demo             Deterministic ANSI demonstration, without a child shell\n"
@@ -72,7 +72,9 @@ void help() {
         "  --help             Show help without opening display/input\n"
         "Device: Fn+Q follow; Fn+W/A/S/D pan; Fn+I/U large/compact; Fn+Esc exit.\n"
         "Desktop: hold Right Alt as Fn, or use the clickable virtual keyboard.\n"
-        "ESC alone, Ctrl+C and Fn+F/Z/X/C go to the child terminal.\n";
+        "Short ESC goes to the child; hold unmodified ESC for 3 seconds to exit.\n"
+        "After 1 second: exit countdown overlay. Release ESC to cancel.\n"
+        "Ctrl+C and Fn+F/Z/X/C go to the child terminal.\n";
 }
 bool parse(int argc, char** argv, Options& result, std::string& error) {
     for (int i=1; i<argc; ++i) {
@@ -119,9 +121,9 @@ std::string demo_screen() {
         "    printf(\"Hello, %s!\\n\", name);", "    return 0;", "}", "",
         "\x1b[32mFn+Q\x1b[0m toggles cursor following (AUTO / MAN).",
         "\x1b[32mFn+W/A/S/D\x1b[0m pans locally. The child cursor does not move.",
-        "\x1b[32mFn+I/U\x1b[0m selects 40x12 / 50x15. PTY stays 80x25.",
+        "\x1b[32mFn+I/U\x1b[0m selects 40x12 / 53x16. PTY stays 80x25.",
         "\x1b[32mFn+F/Z/X/C\x1b[0m sends ordinary arrows to the child.",
-        "\x1b[32mFn+Esc\x1b[0m closes the app. ESC alone goes to the child.", "",
+        "\x1b[32mFn+Esc\x1b[0m exits; hold ESC 3s to exit (release cancels).", "",
         "The right side of this 80-column line is outside the initial viewport. 0123456789",
         "user@cardputerzero:~$ ", "", ""
     };
@@ -246,14 +248,15 @@ int Application::run(int argc, char** argv) {
         if (now >= next_frame || !running) {
             model.flush_damage(); view_model.update_follow();
             const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now-start).count();
-            screen.render(model,viewport,(elapsed/500)%2 == 0,warning);
+            screen.render(model,viewport,(elapsed/500)%2 == 0,warning,view_model.quit_hold_elapsed_ms());
             next_frame = now + std::chrono::milliseconds(33);
         }
         lv_timer_handler();
         if (options.duration_ms && now-start >= std::chrono::milliseconds(options.duration_ms)) break;
         lv_delay_ms(5);
     }
-    model.flush_damage(); view_model.update_follow(); screen.render(model,viewport,true,warning);
+    model.flush_damage(); view_model.update_follow();
+    screen.render(model,viewport,true,warning,view_model.quit_hold_elapsed_ms());
     int result = fatal_error ? 1 : 0;
     if (!options.capture.empty() && !screen.save_png(options.capture,error)) { std::cerr << error << '\n'; result = 1; }
     if (!options.state_file.empty()) {
@@ -262,7 +265,8 @@ int Application::run(int argc, char** argv) {
         state << "{\"terminal_columns\":80,\"terminal_rows\":25,\"columns\":" << viewport.columns()
             << ",\"rows\":" << viewport.rows() << ",\"x\":" << viewport.x() << ",\"y\":" << viewport.y()
             << ",\"follow\":" << (viewport.following()?"true":"false") << ",\"cursor_col\":" << cursor.col
-            << ",\"cursor_row\":" << cursor.row << "}\n";
+            << ",\"cursor_row\":" << cursor.row
+            << ",\"quit_hold_elapsed_ms\":" << view_model.quit_hold_elapsed_ms() << "}\n";
         if (!state) { std::cerr << "Could not write state file\n"; result = 1; }
     }
     model.set_output_callback({}); input.close();

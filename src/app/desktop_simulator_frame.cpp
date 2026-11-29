@@ -193,6 +193,14 @@ std::string duplicate_text_candidate(SDL_Keycode key, uint16_t modifiers) {
     }
 }
 
+std::uint64_t terminal_event_time(uint32_t timestamp) {
+    const auto now = terminal::EscapeHold::clock_ms();
+    // SDL timestamps are 32-bit ticks. Signed subtraction is wrap-safe for
+    // recent events; synthetic future timestamps clamp to current time.
+    const auto age = static_cast<int32_t>(SDL_GetTicks() - timestamp);
+    return age > 0 ? now - std::min<std::uint64_t>(now, static_cast<uint32_t>(age)) : now;
+}
+
 } // namespace
 
 DesktopSimulatorFrame::DesktopSimulatorFrame(const AssetManager& assets) {
@@ -203,6 +211,7 @@ DesktopSimulatorFrame::DesktopSimulatorFrame(const AssetManager& assets) {
 }
 
 DesktopSimulatorFrame::~DesktopSimulatorFrame() {
+    set_terminal_input_callback({});
     if (theme_observer_) {
         lv_observer_remove(theme_observer_);
         theme_observer_ = nullptr;
@@ -382,6 +391,7 @@ bool DesktopSimulatorFrame::initialize_display() {
 }
 
 void DesktopSimulatorFrame::set_terminal_input_callback(terminal::InputCallback callback) {
+    terminal_escape_hold_.cancel(terminal_input_callback_);
     terminal_input_callback_ = std::move(callback);
     terminal_pressed_keys_.clear();
     terminal_suppressed_text_.clear();
@@ -393,6 +403,20 @@ void DesktopSimulatorFrame::set_terminal_input_callback(terminal::InputCallback 
         keypad_->set_terminal_input_callback(terminal_input_callback_);
         keypad_->physical_modifiers_ = terminal_modifiers(terminal_sdl_modifiers_);
         keypad_->physical_fn_active_ = terminal_fn_pressed_;
+    }
+    if (terminal_input_callback_) quarantine_terminal_keys();
+}
+
+void DesktopSimulatorFrame::quarantine_terminal_keys() {
+    terminal_escape_hold_.cancel(terminal_input_callback_);
+    SDL_PumpEvents();
+    int count = 0;
+    const auto* keys = SDL_GetKeyboardState(&count);
+    for (int scan = 0; scan < count; ++scan) {
+        if (!keys[scan]) continue;
+        TerminalPress press{};
+        press.quarantined = true;
+        terminal_pressed_keys_[SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(scan))] = press;
     }
 }
 
@@ -456,6 +480,13 @@ bool DesktopSimulatorFrame::process_events() {
     while (SDL_PollEvent(&event)) {
         handle_event(event, running);
     }
+    if (terminal_input_callback_) {
+        if (keypad_ && (keypad_->terminal_modifiers() != VTERM_MOD_NONE || keypad_->fn_active_ ||
+                        keypad_->mode_ != DesktopVirtualKeypad::Mode::Base)) {
+            terminal_escape_hold_.cancel(terminal_input_callback_);
+        }
+        terminal_escape_hold_.advance(terminal::EscapeHold::clock_ms(), terminal_input_callback_);
+    }
     if (keypad_) keypad_->poll_terminal_repeat();
     return running;
 }
@@ -464,15 +495,20 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
     switch (event.type) {
         case SDL_QUIT:
             running = false;
+            set_terminal_input_callback({});
             return;
         case SDL_WINDOWEVENT:
-            if (event.window.event == SDL_WINDOWEVENT_CLOSE) running = false;
+            if (event.window.event == SDL_WINDOWEVENT_CLOSE) {
+                running = false;
+                set_terminal_input_callback({});
+            }
             if (event.window.event == SDL_WINDOWEVENT_EXPOSED) render();
             if (event.window.event == SDL_WINDOWEVENT_LEAVE) {
                 update_pointer(0, 0, false);
                 if (terminal_input_callback_ && keypad_) keypad_->handle_pointer(-1, -1, false);
             }
             if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST && terminal_input_callback_) {
+                terminal_escape_hold_.cancel(terminal_input_callback_);
                 terminal_pressed_keys_.clear();
                 terminal_suppressed_text_.clear();
                 terminal_sdl_modifiers_ = 0;
@@ -485,6 +521,9 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
                     keypad_->physical_modifiers_ = VTERM_MOD_NONE;
                     keypad_->physical_fn_active_ = false;
                 }
+            }
+            if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED && terminal_input_callback_) {
+                quarantine_terminal_keys();
             }
             return;
         case SDL_MOUSEMOTION:
@@ -503,6 +542,11 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
                                        y >= kScreenRect.y && y < kScreenRect.y + kScreenRect.h;
                 update_pointer(event.button.x, event.button.y, pressed && in_screen);
                 keypad_->handle_pointer(x, y, pressed);
+                if (terminal_input_callback_ &&
+                    (keypad_->terminal_modifiers() != VTERM_MOD_NONE || keypad_->fn_active_ ||
+                     keypad_->mode_ != DesktopVirtualKeypad::Mode::Base)) {
+                    terminal_escape_hold_.cancel(terminal_input_callback_);
+                }
                 render();
             }
             else if (event.button.button == SDL_BUTTON_MIDDLE) {
@@ -591,17 +635,29 @@ void DesktopSimulatorFrame::handle_terminal_key(const SDL_Event& event) {
         keypad_->physical_modifiers_ = terminal_modifiers(terminal_sdl_modifiers_);
         keypad_->physical_fn_active_ = terminal_fn_pressed_ || (terminal_sdl_modifiers_ & KMOD_RALT);
     }
-    if (is_modifier_key(key)) return;
+    if (is_modifier_key(key)) {
+        if (pressed && !event.key.repeat) {
+            terminal_escape_hold_.cancel(terminal_input_callback_);
+            if (keypad_) keypad_->pointer_escape_hold_.cancel(keypad_->terminal_input_callback_);
+        }
+        if (!pressed) terminal_pressed_keys_.erase(key);
+        return;
+    }
     if (!pressed) {
+        const auto found = terminal_pressed_keys_.find(key);
+        const bool escape = found != terminal_pressed_keys_.end() && found->second.escape_hold;
         terminal_pressed_keys_.erase(key);
+        if (escape) terminal_escape_hold_.cancel(terminal_input_callback_);
         return;
     }
 
     auto found = terminal_pressed_keys_.find(key);
-    if (event.key.repeat && found != terminal_pressed_keys_.end()) {
+    if (found != terminal_pressed_keys_.end()) {
         const auto press = found->second;
+        if (press.quarantined || !event.key.repeat) return;
         suppress_terminal_text_ = press.suppress_text;
         terminal_suppressed_text_ = press.suppressed_text;
+        if (press.escape_hold && terminal_escape_hold_.held()) return;
         // Toggle and Quit are edges, whereas pans and terminal keys may repeat.
         if (press.emit && !(press.event.kind == terminal::TerminalInputEvent::Kind::Local &&
                             (press.event.action == terminal::LocalAction::ToggleFollow ||
@@ -610,6 +666,8 @@ void DesktopSimulatorFrame::handle_terminal_key(const SDL_Event& event) {
         }
         return;
     }
+    // Stale repeats cannot arm/restart a hold or create a captured shortcut.
+    if (event.key.repeat) return;
 
     TerminalPress press{};
     auto& input = press.event;
@@ -638,6 +696,10 @@ void DesktopSimulatorFrame::handle_terminal_key(const SDL_Event& event) {
     }
     // For ordinary text, SDL_TEXTINPUT is the sole source (including UTF-8/IME).
     if (press.suppress_text) press.suppressed_text = duplicate_text_candidate(key, terminal_sdl_modifiers_);
+    press.escape_hold = key == SDLK_ESCAPE && !fn && input.modifiers == VTERM_MOD_NONE &&
+        !(terminal_sdl_modifiers_ & (KMOD_GUI | KMOD_ALT | KMOD_SHIFT | KMOD_CTRL)) &&
+        !(keypad_ && keypad_->mode_ != DesktopVirtualKeypad::Mode::Base);
+    if (press.escape_hold) terminal_escape_hold_.arm(terminal_event_time(event.key.timestamp));
     suppress_terminal_text_ = press.suppress_text;
     terminal_suppressed_text_ = press.suppressed_text;
     terminal_pressed_keys_[key] = press;

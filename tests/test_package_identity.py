@@ -7,7 +7,7 @@ Usage:
 Requires only Python's standard library plus existing dpkg-deb and readelf.
 All archive extraction happens in a TemporaryDirectory. No package installation
 or ARM execution is performed. The expected upstream version comes from
-app-builder.json; the Debian revision comes from the APP_DEBIAN_REVISION default
+app-builder.json; an optional Debian revision comes from the APP_DEBIAN_REVISION default
 in cmake/cm0-package.cmake.
 """
 
@@ -79,10 +79,12 @@ class PackageIdentity(unittest.TestCase):
         cls.manifest = json.loads((REPOSITORY / "app-builder.json").read_text())
         cls.upstream_version = cls.manifest["version"]
         packaging = (REPOSITORY / "cmake/cm0-package.cmake").read_text()
-        revision = re.search(r'set\(APP_DEBIAN_REVISION\s+"([^"\n]+)"', packaging)
+        revision = re.search(r'set\(APP_DEBIAN_REVISION\s+"([^"\n]*)"', packaging)
         if revision is None:
             raise RuntimeError("Cannot read APP_DEBIAN_REVISION default")
-        cls.expected_version = cls.upstream_version + "-" + revision.group(1)
+        cls.expected_version = cls.upstream_version
+        if revision.group(1):
+            cls.expected_version += "-" + revision.group(1)
         cls.fields = control_fields(cls.package)
         cls.payload, cls.control = extract(cls.package, cls.sandbox / "archive")
         cls.binary = cls.payload / "usr/bin/zrterm"
@@ -114,6 +116,8 @@ class PackageIdentity(unittest.TestCase):
                         self.fields.get("Depends"))
         self.assertEqual(self.fields.get("Section"), "utils")
         self.assertEqual(self.fields.get("Priority"), "optional")
+        self.assertNotIn("bsdgames-nonfree", self.fields.get("Depends", ""),
+                         "Rogue must remain an optional external command")
 
     def test_04_canonical_executable(self):
         self.require_regular_file(self.binary)
@@ -133,6 +137,8 @@ class PackageIdentity(unittest.TestCase):
         contents = self.binary.read_bytes()
         self.assertIn(f"ZRTerm {self.upstream_version}\n".encode(), contents)
         self.assertIn(b"Usage: zrterm [options]", contents)
+        self.assertIn(b"hold unmodified ESC for 3 seconds to exit.", contents)
+        self.assertIn(b"After 1 second: exit countdown overlay.", contents)
 
     def test_07_no_unused_config_or_audio(self):
         self.assertFalse((self.payload / "etc").exists(), "Unused system config was packaged")
@@ -163,8 +169,10 @@ class PackageIdentity(unittest.TestCase):
     def test_09_documentation_layout(self):
         identity_log = f"docs/test-logs/identity-v{self.upstream_version}.log"
         for filename in ("README.md", "copyright", "libvterm-license.txt",
+                         "lvgl-license.txt", "phosphor-historical-license.txt",
                          "third-party-assets-license.txt", "third_party/README.md",
-                         "docs/release-notes-ja.md", "docs/identity-ja.md", identity_log):
+                         "docs/release-notes-ja.md", "docs/identity-ja.md",
+                         "docs/historical-font-notice-ja.md", identity_log):
             with self.subTest(document=filename):
                 self.require_regular_file(self.documents / filename)
         for filename in ("README.md", "docs/release-notes-ja.md", "docs/identity-ja.md",
@@ -173,6 +181,15 @@ class PackageIdentity(unittest.TestCase):
                 self.assertEqual((self.documents / filename).read_bytes(),
                                  (REPOSITORY / filename).read_bytes())
         self.assertTrue((self.documents / "screenshot").is_dir())
+        self.assertEqual((self.documents / "lvgl-license.txt").read_bytes(),
+                         (REPOSITORY / "third_party/lvgl-license.txt").read_bytes())
+        self.assertEqual((self.documents / "phosphor-historical-license.txt").read_bytes(),
+                         (REPOSITORY / "third_party/phosphor-historical-license.txt").read_bytes())
+        for relative in self.manifest["store"]["screenshots"]:
+            with self.subTest(store_screenshot=relative):
+                self.require_regular_file(self.documents / relative)
+                self.assertEqual((self.documents / relative).read_bytes(),
+                                 (REPOSITORY / relative).read_bytes())
 
     def test_10_applaunch_desktop(self):
         self.require_regular_file(self.desktop)
