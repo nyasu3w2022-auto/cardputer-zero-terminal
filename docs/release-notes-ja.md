@@ -4,13 +4,13 @@
 
 同日、GitHub保守の依頼に基づき、対応ソースをcommit／pushして公開中の[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)を登録しました。DEB、対応ソース、`SHA256SUMS`を添付済みです。配布ソースの全195ファイルはv1.0タグと一致します。mainの後続文書整理は配布原本へ反映せず、同梱文書と版付きログは生成時点の記録として保持しています。
 
-実機報告はpreview2で受領したものです。53×16・40×12の両方で、短いEscの通常動作、約1秒保持でのバー表示と途中releaseによる取消、約3秒保持での終了を確認し、Fn+QとFn+WASDを含む通常利用にも不具合は報告されていません。1.0自体を実機確認した記録ではなく、Fn+Escの個別確認、全キー・性能・長期安定性の検証を意味しません。
+preview2では、53×16・40×12の両方で短いEscの通常動作、約1秒保持でのバー表示と途中releaseによる取消、約3秒保持での終了を確認し、Fn+QとFn+WASDを含む通常利用にも不具合は報告されていません。これとは別に、正式版`zrterm_1.0_arm64.deb`について、ユーザーから1.0の実機確認完了・問題なしとの報告を受領しました。詳細は[1.0実機確認記録](device-confirmation-v1.0-ja.md)を参照してください。この報告はFn+Escの個別確認、全キー・性能・長期安定性の検証を意味しません。
 
 英語字幕付き実機動画`zrterm-preview2-demo-subtitled-en.mp4`はユーザー採用済みです。撮影時の版はpreview2で、1.0は同じ機能です。動画はGPS情報除去済みで、未アップロードです。
 
-1.0のビルドと検証結果は[test-logs/identity-v1.0.log](test-logs/identity-v1.0.log)へ新規保存しました。Linux／ARM64ビルド、CTest6/6、SDL／実PTY29/29、日本語描画61/61、パッケージ検査13/13が成功しています。過去のログを1.0の検証結果として流用していません。DEBや対応ソースの最終容量・SHAはReleaseの別添`SHA256SUMS`で確認してください。
+1.0のビルドと検証結果は[test-logs/identity-v1.0.log](test-logs/identity-v1.0.log)へ新規保存しました。Linux／ARM64ビルド、CTest6/6、SDL／実PTY29/29、日本語描画61/61、パッケージ検査13/13が成功しています。過去のログを1.0の検証結果として流用していません。正式DEBは1,823,842 byte、SHA-256 `69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591`です。配布DEB・ソース・v1.0タグは不変です。
 
-preview1・preview2・旧v0.1.6の成果物は固定保存し、過去のログと以下のpreview2履歴も維持します。旧Releaseの23添付資産は公開対象から除外し、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。旧Phosphorの全文通知は[旧フォント通知](historical-font-notice-ja.md)として追補済みです。ストア提出と動画アップロードは未実施で、1.0自体の実機確認はユーザー確認待ちです。
+preview1・preview2・旧v0.1.6の成果物は固定保存し、過去のログと以下のpreview2履歴も維持します。旧Releaseの23添付資産は公開対象から除外し、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。旧Phosphorの全文通知は[旧フォント通知](historical-font-notice-ja.md)として追補済みです。ストア提出と動画アップロードは未実施です。
 
 ## 0.1.7-preview2 — Esc長押し終了・掲載文改訂のローカル確認版（履歴）
 
