@@ -1,6 +1,6 @@
 # 1.0 — ZRTermの識別名と手動削除方針
 
-現行実装の正式版番号は`1.0`です。採用済みpreview2から機能は変更せず、版番号と配布準備文書のみを更新します。正式配布物を組み立て中の未公開の準備版であり、外部公開、Git commit／push、タグ・Release作成、GitHubのpublic化、ストア提出は未承認です。GitHub上の既存Releaseはv0.1.6のままです。
+現行正式版は`1.0`です。採用済みpreview2から機能は変更せず、版番号・配布文書・通知を整え、対応ソースをcommit／pushして[privateのv1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)へ検証済み配布物を登録しました。一般公開・GitHubのpublic化・ストア提出は未実施です。配布ソースはv1.0タグと全195ファイルが一致し、mainの後続文書整理によってDEBやアーカイブを再生成していません。
 
 ## 1.0で使う識別名
 
@@ -21,7 +21,7 @@ Debianの版数:            1.0
 ヘルプの版表示:          ZRTerm 1.0
 ```
 
-上記は1.0の組み立て仕様です。生成物の実測照合結果は、完了後に[test-logs/identity-v1.0.log](test-logs/identity-v1.0.log)へ新規記録する予定で、ここでは成功件数を推測しません。ビルド例では既存キャッシュでも`-DAPP_DEBIAN_REVISION=`を明示し、出力を`dist/zrterm_1.0_arm64.deb`とします。容量・SHAは配布物の外側の記録と別添`SHA256SUMS`へ記録し、同梱文書へ自己参照として埋め込みません。
+生成物の実測照合結果は[test-logs/identity-v1.0.log](test-logs/identity-v1.0.log)へ保存済みです。読み取り専用パッケージ検査13/13が成功しています。ビルド例では既存キャッシュでも`-DAPP_DEBIAN_REVISION=`を明示し、出力を`dist/zrterm_1.0_arm64.deb`とします。容量・SHAはReleaseの別添`SHA256SUMS`で確認してください。配布物と同梱文書のバイト一致検査はv1.0タグのソースを基準とします。版付きログと同梱文書のGitHub状態は生成時点の記録として保持します。
 
 ランチャーは`Name=ZRTerm`、`Exec=/usr/bin/zrterm`、`Icon=share/images/zrterm.png`です。旧予約設定は既に除去済みで、現行パッケージには含めません。起動設定は引数で指定します。旧パッケージの手動削除方針を維持し、`Conflicts`／`Replaces`／`Provides`、移行処理、旧名互換リンク、削除スクリプトは追加しません。
 
@@ -31,7 +31,7 @@ preview1・preview2・旧v0.1.6の成果物、過去のログ、Git履歴とタ�
 
 ## v0.1.4 — ZRTermの識別名と手動削除方針（履歴）
 
-この文書はv0.1.4の履歴記録です。今回のローカル53×16評価版は[確認手順](viewport-53x16-trial-ja.md)を参照してください。コマンド・パッケージ識別名と手動削除方針は維持しますが、評価DEB名は`zrterm_0.1.7-preview1_arm64.deb`です。未使用だった予約設定はその後mainから除去し、今はパッケージへ含めません。v0.1.5の日本語補完は2026-11-28にユーザーが採用しました。GitHub上の最新Releaseはv0.1.6のまま変更しません。
+以下はv0.1.4と53×16評価版準備時の履歴記録です。GitHub状態も当時の記録であり、現在の状態は冒頭の1.0節を参照してください。ローカル53×16評価版は[確認手順](viewport-53x16-trial-ja.md)を参照してください。コマンド・パッケージ識別名と手動削除方針は維持しますが、評価DEB名は`zrterm_0.1.7-preview1_arm64.deb`です。未使用だった予約設定はその後mainから除去し、今はパッケージへ含めません。v0.1.5の日本語補完は2026-11-28にユーザーが採用しました。この時点のGitHub上の最新Releaseはv0.1.6でした。
 
 表示名は **ZRTerm**、通常のソフトウェア識別名は **zrterm** です。GitHubリポジトリ `nyasu3w2022-auto/cardputer-zero-terminal` は指定どおり変更しません。v0.1.4は正式版ではなくプレビューです。
 

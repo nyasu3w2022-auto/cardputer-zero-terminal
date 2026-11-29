@@ -2,11 +2,17 @@
 
 Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template)を基に、libvtermと実際のPTYを使用しています。**80列×25行の仮想端末の一部分を、53列×16行または40列×12行の表示窓で使います。**
 
-現行実装の正式版番号は**1.0**です。機能は採用済みの0.1.7-preview2と同じで、版番号・配布文書・ライセンス通知を整えた**未公開の正式版**です。外部公開、Git commit／push、タグ・Release作成、GitHubのpublic化、ストア提出は未実施です。
+現行正式版は**1.0**です。採用済み0.1.7-preview2と同じ機能を、版番号・配布文書・ライセンス通知を整えて[GitHub Release v1.0](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)に登録しました。リポジトリは**privateのまま**で、一般公開・ストア提出は未実施です。
 
 実機報告はpreview2での53×16／40×12、短いEsc、約1秒保持でのバー表示と途中解除、約3秒保持での終了について受領済みです。Fn+QとFn+WASDを含む通常利用にも不具合は報告されていません。1.0自体の実機確認、Fn+Escの個別確認、全キー・性能・長期安定性の検証を意味しません。履歴と確認範囲は[リリースノート](docs/release-notes-ja.md)を参照してください。英語字幕付きの実機紹介動画は採用済みで、撮影時の版はpreview2です。
 
 ![ZRTermのランチャーアイコン](assets/images/zrterm.png)
+
+## 1.0のダウンロード
+
+リポジトリへのアクセス権がある方は、Releaseから[ARM64 DEB](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/zrterm_1.0_arm64.deb)、[対応ソース](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/zrterm-1.0-src.tar.gz)、[SHA256SUMS](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/SHA256SUMS)を取得できます。ダウンロード先で`sha256sum -c SHA256SUMS`を実行してください。
+
+配布ソースの195ファイルは[v1.0タグ](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/tree/v1.0)と全て一致します。mainにはその後の文書整理を含みますが、検証済みDEBとソースアーカイブは再生成していません。同梱文書や版付きログの「GitHub未同期」は生成時点の記録であり、現在の状態は本書を参照してください。
 
 ## 自動追従と手動スクロール
 
@@ -103,7 +109,7 @@ zrterm --input /dev/input/eventN
 zrterm --large
 ```
 
-1.0の出力先は`dist/zrterm_1.0_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも`-DAPP_DEBIAN_REVISION=`を明示し、DEBの版数を接尾辞なしの`1.0`にします。preview1・preview2・旧v0.1.6の成果物は上書きせず保存します。最終DEBの容量・SHAは配布物の外側の記録と別添`SHA256SUMS`で確認し、同梱文書へ自己参照として埋め込みません。1.0の新しい検証結果は[専用ログ](docs/test-logs/identity-v1.0.log)へ実測後に記録する予定です。
+1.0の出力先は`dist/zrterm_1.0_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも`-DAPP_DEBIAN_REVISION=`を明示し、DEBの版数を接尾辞なしの`1.0`にします。preview1・preview2・旧v0.1.6の成果物は上書きせず保存します。最終容量・SHAはReleaseの`SHA256SUMS`で確認してください。Linux／ARM64ビルド、CTest6/6、SDL／実PTY29/29、日本語描画61/61、パッケージ検査13/13の実測結果は[専用ログ](docs/test-logs/identity-v1.0.log)へ保存済みです。配布済みDEBと同梱文書のバイト一致検査には、後続文書を含むmainではなくv1.0のソースを使います。
 
 標準は`/dev/fb0`で、APPLaunchエントリも同梱します。ランチャー名は`ZRTerm`、実行名とDebian名は`zrterm`、アイコンは`/usr/share/APPLaunch/share/images/zrterm.png`、アセットは`/usr/share/zrterm/`です。DRMは`-DAPP_USE_DRM=ON`で別途ビルドする選択肢で、配布DEBはfbdev版です。
 
@@ -117,10 +123,10 @@ zrterm --large
 
 IME、スクロールバック、タブ、選択・コピー／貼り付け、設定の永続保存は未対応です。`TERM=xterm-256color`として`ncurses-term`に依存しますが、完全なxterm互換性は保証しません。現行の表示・入力仕様は本書とリリースノートを優先し、[初期設計](docs/design-ja.md)、旧表示画像、版付き検証ログは当時の記録として残します。[識別名の整理](docs/identity-ja.md)と[ストア準備状況](docs/store-readiness-ja.md)も参照してください。
 
-アプリ、LVGL、libvtermはMIT、端末用X11 BDFはpublic domainです。Templateの著作権表示を維持し、LVGLの全文通知もDEBへ同梱します。詳細は[third_party/README.md](third_party/README.md)と同梱通知を参照してください。旧配布資産の公開除外とGit履歴中の旧Phosphor通知の追補は承認済み方針で、公開時の実行・最終照合は未完了です。アイコンは本アプリ向けにAI生成した256×256画像です。リポジトリ名とURLは変更しません。共有コード`ZRTM`は準備用設定で、予約・ストア掲載済みではありません。
+アプリ、LVGL、libvtermはMIT、端末用X11 BDFはpublic domainです。Templateの著作権表示を維持し、LVGLの全文通知もDEBへ同梱します。詳細は[third_party/README.md](third_party/README.md)と同梱通知を参照してください。履歴中の旧Phosphorへの全文通知は追補済みです。旧Release添付資産の一般公開除外は方針決定・私的バックアップ済みで、GitHub上の除外はまだ実施していません。アイコンは本アプリ向けにAI生成した256×256画像です。リポジトリ名とURLは変更しません。共有コード`ZRTM`は準備用設定で、予約・ストア掲載済みではありません。
 
 ## English summary
 
 ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Its 80×25 PTY is viewed through a movable 53×16 or 40×12 viewport. AUTO follows the terminal cursor; MAN lets you inspect another area without moving that cursor. Fn+Q switches modes, Fn+WASD pans and enters MAN, and the separate status band is blue for AUTO or amber for MAN. This is not scrollback. Fn+I/U selects the size, Fn+FZXC sends terminal arrows, and Ctrl+C remains terminal input. Esc is sent immediately; hold unmodified Esc for 3 seconds to exit, with a remaining-time overlay after 1 second and release-to-cancel. Fn+Esc still exits immediately.
 
-The current implementation has been designated version `1.0`, with the same functionality as the accepted preview2 and only a version-number update. The final distribution is still being assembled as an unpublished preparation build; external publication, Git commit/push, releases, and store submission are not authorized. Device reports and the accepted English-subtitled demo were recorded with preview2, not 1.0. They do not establish individual Fn+Esc, all-key, performance, or long-term stability testing. Missing BDF glyphs use installed system fonts only; no Japanese font is bundled or downloaded. Rogue is playable to some extent as an optional external command (`sudo apt install bsdgames-nonfree`), without a full-compatibility guarantee. Run ZRTerm as an ordinary user with display/input permissions, not as an unintended root shell.
+Version `1.0` is available in the private [v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0), with the same functionality as the accepted preview2. The source archive matches every file in the v1.0 tag; main has later documentation-only maintenance. The validated release artifacts remain unchanged. The repository has not been made public, and the app has not been submitted to the store. Device reports and the accepted English-subtitled demo were recorded with preview2, not 1.0. They do not establish individual Fn+Esc, all-key, performance, or long-term stability testing. Missing BDF glyphs use installed system fonts only; no Japanese font is bundled or downloaded. Rogue is playable to some extent as an optional external command (`sudo apt install bsdgames-nonfree`), without a full-compatibility guarantee. Run ZRTerm as an ordinary user with display/input permissions, not as an unintended root shell.
