@@ -1,16 +1,16 @@
-# 1.0 — 採用済み実装の正式版（GitHubはprivate）
+# 1.0 — 採用済み実装の正式版
 
 2026-11-29、現行実装の正式版番号を`1.0`とする判断を受領しました。機能は採用済みの`0.1.7-preview2`と同じで、変更は版番号・配布文書・ライセンス通知です。CMakeの`PROJECT_VERSION`と`app-builder.json`の`version`を`1.0`に揃え、DEBのrevision接尾辞を空にして、正式ファイル名を`dist/zrterm_1.0_arm64.deb`としました。版文字列以外の実行時ソースと既存アセットはpreview2から不変です。
 
-同日、GitHub保守の依頼に基づき、対応ソースをcommit／pushして[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)を登録しました。DEB、対応ソース、`SHA256SUMS`を添付済みで、リポジトリはprivateのままです。配布ソースの全195ファイルはv1.0タグと一致します。mainの後続文書整理は配布原本へ反映せず、同梱文書と版付きログは生成時点の記録として保持しています。
+同日、GitHub保守の依頼に基づき、対応ソースをcommit／pushして公開中の[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)を登録しました。DEB、対応ソース、`SHA256SUMS`を添付済みです。配布ソースの全195ファイルはv1.0タグと一致します。mainの後続文書整理は配布原本へ反映せず、同梱文書と版付きログは生成時点の記録として保持しています。
 
 実機報告はpreview2で受領したものです。53×16・40×12の両方で、短いEscの通常動作、約1秒保持でのバー表示と途中releaseによる取消、約3秒保持での終了を確認し、Fn+QとFn+WASDを含む通常利用にも不具合は報告されていません。1.0自体を実機確認した記録ではなく、Fn+Escの個別確認、全キー・性能・長期安定性の検証を意味しません。
 
-英語字幕付き実機動画`zrterm-preview2-demo-subtitled-en.mp4`はユーザー採用済みです。撮影時の版はpreview2で、1.0は同じ機能です。動画はGPS情報除去済みで、公開・提出への添付は未実施です。
+英語字幕付き実機動画`zrterm-preview2-demo-subtitled-en.mp4`はユーザー採用済みです。撮影時の版はpreview2で、1.0は同じ機能です。動画はGPS情報除去済みで、未アップロードです。
 
 1.0のビルドと検証結果は[test-logs/identity-v1.0.log](test-logs/identity-v1.0.log)へ新規保存しました。Linux／ARM64ビルド、CTest6/6、SDL／実PTY29/29、日本語描画61/61、パッケージ検査13/13が成功しています。過去のログを1.0の検証結果として流用していません。DEBや対応ソースの最終容量・SHAはReleaseの別添`SHA256SUMS`で確認してください。
 
-preview1・preview2・旧v0.1.6の成果物は固定保存し、過去のログと以下のpreview2履歴も維持します。旧Releaseの23添付資産と説明は私的に保全し、旧Phosphorの全文通知を[旧フォント通知](historical-font-notice-ja.md)として追補しました。旧Git・タグ・DEBを改変した意味ではなく、旧添付資産の一般公開除外は公開時の実行が残っています。一般公開、GitHubのpublic化、ストア提出、動画添付は実行していません。
+preview1・preview2・旧v0.1.6の成果物は固定保存し、過去のログと以下のpreview2履歴も維持します。旧Releaseの23添付資産は公開対象から除外し、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。旧Phosphorの全文通知は[旧フォント通知](historical-font-notice-ja.md)として追補済みです。ストア提出と動画アップロードは未実施で、1.0自体の実機確認はユーザー確認待ちです。
 
 ## 0.1.7-preview2 — Esc長押し終了・掲載文改訂のローカル確認版（履歴）
 
