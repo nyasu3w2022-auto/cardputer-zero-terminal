@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <pty.h>
+#include <pwd.h>
 #include <sys/ioctl.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
@@ -33,11 +34,38 @@ bool replaced_environment(const std::string& item) {
     return item.compare(0, 5, "TERM=") == 0 ||
            item.compare(0, 10, "COLORTERM=") == 0 ||
            item.compare(0, 6, "LINES=") == 0 ||
-           item.compare(0, 8, "COLUMNS=") == 0;
+           item.compare(0, 8, "COLUMNS=") == 0 ||
+           item.compare(0, 5, "HOME=") == 0 ||
+           item.compare(0, 4, "PWD=") == 0;
+}
+
+bool starting_home(std::string& home, std::string& error) {
+    const char* configured = std::getenv("HOME");
+    if (configured && *configured) home = configured;
+    else {
+        // Resolve account data before fork: NSS lookup is not child-side safe.
+        std::vector<char> buffer(16384);
+        struct passwd account{};
+        struct passwd* result = nullptr;
+        int status = 0;
+        while ((status = ::getpwuid_r(::getuid(), &account, buffer.data(), buffer.size(), &result)) == ERANGE &&
+               buffer.size() < 1024 * 1024) buffer.resize(buffer.size() * 2);
+        if (status != 0 || !result || !result->pw_dir || !*result->pw_dir) {
+            error = "PTY home directory lookup failed";
+            if (status) error += std::string(": ") + std::strerror(status);
+            return false;
+        }
+        home = result->pw_dir;
+    }
+    if (home.empty() || home.front() != '/') {
+        error = "PTY HOME must be an absolute directory path";
+        return false;
+    }
+    return true;
 }
 
 // All child-side actions below use async-signal-safe syscalls. Environment,
-// argv, executable candidates and fallback fd bounds are prepared BEFORE fork.
+// argv, home, executable candidates and fallback fd bounds are prepared BEFORE fork.
 [[noreturn]] void child_failed(int error_fd, int reason) {
     const char* data = reinterpret_cast<const char*>(&reason);
     size_t left = sizeof(reason);
@@ -85,6 +113,8 @@ bool PtySession::start(const std::vector<std::string>& arguments, std::string& e
             return false;
         }
     }
+    std::string home;
+    if (!starting_home(home, error)) return false;
     std::vector<char*> argv_pointers;
     for (auto& argument : argv) argv_pointers.push_back(argument.data());
     argv_pointers.push_back(nullptr);
@@ -98,6 +128,8 @@ bool PtySession::start(const std::vector<std::string>& arguments, std::string& e
     environment.emplace_back("COLORTERM=truecolor");
     environment.emplace_back("LINES=25");
     environment.emplace_back("COLUMNS=80");
+    environment.emplace_back("HOME=" + home);
+    environment.emplace_back("PWD=" + home);
     std::vector<char*> environment_pointers;
     for (auto& item : environment) environment_pointers.push_back(item.data());
     environment_pointers.push_back(nullptr);
@@ -185,6 +217,10 @@ bool PtySession::start(const std::vector<std::string>& arguments, std::string& e
         ::sigemptyset(&empty);
         ::sigprocmask(SIG_SETMASK, &empty, nullptr);
 
+        // Change only the child: launcher cwd must not determine shell cwd,
+        // and the GUI's own relative asset/capture paths must remain unchanged.
+        if (::chdir(home.c_str()) < 0) child_failed(report_fd, errno);
+
         int reason = ENOENT;
         bool permission_denied = false;
         for (const auto& candidate : candidates) {
@@ -237,7 +273,7 @@ bool PtySession::start(const std::vector<std::string>& arguments, std::string& e
     ::close(errors[0]);
     if (!success) {
         if (exec_error == 0) exec_error = ETIMEDOUT;
-        error = std::string("PTY exec ") + argv[0] + ": " + std::strerror(exec_error);
+        error = std::string("PTY start ") + argv[0] + " in " + home + ": " + std::strerror(exec_error);
         stop();
         return false;
     }

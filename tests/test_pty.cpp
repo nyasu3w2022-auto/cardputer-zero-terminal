@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <functional>
 #include <iostream>
+#include <pwd.h>
 #include <stdexcept>
 #include <string>
 #include <sys/ioctl.h>
@@ -27,6 +28,39 @@ using Clock = std::chrono::steady_clock;
 namespace {
 void check(bool condition, const std::string& message) {
     if (!condition) throw std::runtime_error(message);
+}
+struct EnvironmentGuard {
+    struct Saved { std::string name, value; bool present; };
+    std::vector<Saved> saved;
+    EnvironmentGuard() {
+        for (const char* name : {"HOME", "PWD", "SHELL"}) {
+            const char* value = std::getenv(name);
+            saved.push_back({name, value ? value : "", value != nullptr});
+        }
+    }
+    ~EnvironmentGuard() {
+        for (const auto& item : saved) {
+            if (item.present) ::setenv(item.name.c_str(), item.value.c_str(), 1);
+            else ::unsetenv(item.name.c_str());
+        }
+    }
+};
+struct TemporaryHome {
+    std::string path;
+    TemporaryHome() {
+        char pattern[] = "/tmp/cardputer home XXXXXX";
+        const char* created = ::mkdtemp(pattern);
+        check(created != nullptr, "create temporary HOME with spaces");
+        path = created;
+    }
+    ~TemporaryHome() { ::unlink((path + "/file").c_str()); ::rmdir(path.c_str()); }
+};
+std::string current_directory() {
+    char* value = ::getcwd(nullptr, 0);
+    check(value != nullptr, "getcwd");
+    const std::string result(value);
+    std::free(value);
+    return result;
 }
 std::string self_path() {
     char buffer[4096];
@@ -59,6 +93,13 @@ std::string wait_until(PtySession& session, const std::function<bool(const std::
 }
 std::string drain(PtySession& session) {
     return wait_until(session, [&](const std::string&) { return session.eof() && !session.running(); });
+}
+void check_home_output(PtySession& session, const std::string& home) {
+    std::string output = drain(session);
+    output.erase(std::remove(output.begin(), output.end(), '\r'), output.end());
+    check(output.find("HOME:" + home + "\nPWD:" + home + "\nCWD:" + home + "\n") != std::string::npos,
+        "child HOME, PWD and actual cwd must match: " + output);
+    check(session.exit_code() == 0, "home-reporting child succeeds");
 }
 
 // A real exec'd child, independent of Python and /usr/bin utilities. Raw mode
@@ -125,6 +166,12 @@ int main(int argc, char** argv) {
         return child_reader(static_cast<size_t>(std::stoull(argv[2])));
     if (argc == 2 && std::string(argv[1]) == "--child-output") return child_output();
     if (argc == 2 && std::string(argv[1]) == "--child-foreground") return child_foreground();
+    if (argc == 2 && std::string(argv[1]) == "--child-home") {
+        const char* home = std::getenv("HOME");
+        const char* pwd = std::getenv("PWD");
+        return write_all(STDOUT_FILENO, "HOME:"s + (home ? home : "<unset>") + "\nPWD:" +
+            (pwd ? pwd : "<unset>") + "\nCWD:" + current_directory() + "\n") ? 0 : 91;
+    }
 
     const std::vector<std::pair<std::string, std::function<void()>>> tests{
         {"forkpty shell size environment and exit status", [] {
@@ -139,6 +186,61 @@ int main(int argc, char** argv) {
             check(output.find("ENV:xterm-256color:truecolor:25:80") != std::string::npos, "child environment");
             check(output.find("shell output") != std::string::npos && session.exit_code() == 7, "output and status retained");
             check(session.fd() == -1 && !session.write("after EOF"), "EOF closes and refuses writes");
+        }},
+        {"explicit commands start in inherited HOME without changing parent", [] {
+            EnvironmentGuard environment;
+            TemporaryHome home;
+            const std::string parent_cwd = current_directory();
+            ::setenv("HOME", home.path.c_str(), 1);
+            ::setenv("PWD", "/stale/inherited/pwd", 1);
+            PtySession session;
+            std::string error;
+            check(session.start({self_path(), "--child-home"}, error), error);
+            check_home_output(session, home.path); // No shell can repair a stale PWD for this exec.
+            check(session.start({"/bin/sh", "-c", "printf 'HOME:%s\\nPWD:%s\\nCWD:' \"$HOME\" \"$PWD\"; pwd -P"}, error), error);
+            check_home_output(session, home.path);
+            check(current_directory() == parent_cwd, "starting children leaves parent cwd unchanged");
+            check(std::string(std::getenv("HOME")) == home.path &&
+                std::string(std::getenv("PWD")) == "/stale/inherited/pwd", "parent environment remains inherited");
+        }},
+        {"unset and empty HOME resolve the current account home", [] {
+            EnvironmentGuard environment;
+            const struct passwd* account = ::getpwuid(::getuid());
+            check(account && account->pw_dir && *account->pw_dir, "current account has a home directory");
+            const std::string home = account->pw_dir, parent_cwd = current_directory();
+            for (const char* value : {static_cast<const char*>(nullptr), ""}) {
+                if (value) ::setenv("HOME", value, 1); else ::unsetenv("HOME");
+                ::setenv("PWD", "/stale/fallback/pwd", 1);
+                PtySession session;
+                std::string error;
+                check(session.start({self_path(), "--child-home"}, error), error);
+                check_home_output(session, home);
+                check(current_directory() == parent_cwd, "fallback leaves parent cwd unchanged");
+                check(value ? (std::getenv("HOME") && !*std::getenv("HOME")) : !std::getenv("HOME"),
+                    "fallback does not populate parent HOME");
+            }
+        }},
+        {"invalid HOME fails synchronously cleans up and permits restart", [] {
+            EnvironmentGuard environment;
+            TemporaryHome home;
+            const std::string parent_cwd = current_directory();
+            const int file = ::open((home.path + "/file").c_str(), O_CREAT | O_EXCL | O_WRONLY, 0600);
+            check(file >= 0, "create non-directory HOME");
+            ::close(file);
+            PtySession session;
+            std::string error;
+            for (const std::string& invalid : {home.path + "/missing", home.path + "/file", "relative-home"s}) {
+                ::setenv("HOME", invalid.c_str(), 1);
+                check(!session.start({self_path(), "--child-home"}, error) && !error.empty(), "invalid HOME reported by start");
+                check(session.eof() && !session.running() && session.fd() == -1, "failed HOME leaves no live PTY");
+                int status = 0;
+                check(::waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD, "failed HOME leaves no unreaped child");
+                check(current_directory() == parent_cwd && std::string(std::getenv("HOME")) == invalid,
+                    "failed start leaves parent cwd and HOME untouched");
+                ::setenv("HOME", home.path.c_str(), 1);
+                check(session.start({self_path(), "--child-home"}, error), error);
+                check_home_output(session, home.path);
+            }
         }},
         {"interactive shell input and FIFO text", [] {
             PtySession session;
@@ -244,17 +346,21 @@ int main(int argc, char** argv) {
             check(session.exit_code() == 128 + SIGTERM, "signal mapped to 128+signal");
         }},
         {"empty argv uses SHELL", [] {
-            const char* old = std::getenv("SHELL");
-            const bool had_shell = old != nullptr;
-            const std::string previous = old ? old : "";
+            EnvironmentGuard environment;
+            TemporaryHome home;
+            const std::string parent_cwd = current_directory();
             ::setenv("SHELL", "/bin/sh", 1);
+            ::setenv("HOME", home.path.c_str(), 1);
+            ::setenv("PWD", "/stale/default/pwd", 1);
             PtySession session;
             std::string error;
-            const bool started = session.start({}, error);
-            if (had_shell) ::setenv("SHELL", previous.c_str(), 1); else ::unsetenv("SHELL");
-            check(started, error);
-            check(session.write("stty size; printf EMPTY_OK; exit 0\n"), "default shell input");
-            const auto output = drain(session);
+            check(session.start({}, error), error);
+            check(current_directory() == parent_cwd, "default shell leaves parent cwd unchanged");
+            check(session.write("stty size; printf 'HOME:%s\\nPWD:%s\\nCWD:' \"$HOME\" \"$PWD\"; pwd -P; printf EMPTY_OK; exit 0\n"), "default shell input");
+            std::string output = drain(session);
+            output.erase(std::remove(output.begin(), output.end(), '\r'), output.end());
+            check(output.find("HOME:" + home.path + "\nPWD:" + home.path + "\nCWD:" + home.path + "\n") != std::string::npos,
+                "default shell starts in HOME with fresh PWD");
             check(output.find("25 80") != std::string::npos && output.find("EMPTY_OK") != std::string::npos, "default shell executes");
         }}
     };

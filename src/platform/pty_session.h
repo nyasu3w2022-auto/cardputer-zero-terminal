@@ -18,6 +18,9 @@ public:
     PtySession(const PtySession&) = delete;
     PtySession& operator=(const PtySession&) = delete;
 
+    // All children start in HOME (account home if HOME is unset/empty).
+    // HOME/PWD are synchronized; the parent's working directory is unchanged.
+    // Invalid/inaccessible home is a startup error, never a silent cwd fallback.
     bool start(const std::vector<std::string>& argv, std::string& error);
     // At most 256 KiB drained per call; output after child exit is still read.
     std::string poll();

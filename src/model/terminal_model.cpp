@@ -121,18 +121,22 @@ void TerminalModel::send_text(std::string_view utf8, VTermModifier modifiers) {
     size_t offset = 0;
     while (offset < utf8.size()) {
         uint32_t scalar = next_scalar(utf8, offset);
+        // Shift+Space is an ordinary space, not libvterm's CSI-u encoding.
+        // Normalize per character; retain Ctrl/Alt and other keys' modifiers.
+        const auto scalar_modifiers = scalar == ' ' ?
+            static_cast<VTermModifier>(modifiers & ~VTERM_MOD_SHIFT) : modifiers;
         // Shift/Caps-generated uppercase Ctrl letters must still send C0
         // control codes rather than libvterm's extended CSI-u encoding.
-        if ((modifiers & VTERM_MOD_CTRL) && scalar >= 'A' && scalar <= 'Z')
+        if ((scalar_modifiers & VTERM_MOD_CTRL) && scalar >= 'A' && scalar <= 'Z')
             scalar += 'a' - 'A';
         // libvterm 0.3.3's Alt-only branch uses %c, truncating Unicode.
         // Preserve its normal ESC-prefix semantics without truncation.
-        if (scalar >= 0x80 && (modifiers & VTERM_MOD_ALT) && !(modifiers & VTERM_MOD_CTRL)) {
+        if (scalar >= 0x80 && (scalar_modifiers & VTERM_MOD_ALT) && !(scalar_modifiers & VTERM_MOD_CTRL)) {
             vterm_keyboard_key(term_, VTERM_KEY_ESCAPE, VTERM_MOD_NONE);
             vterm_keyboard_unichar(term_, scalar,
-                static_cast<VTermModifier>(modifiers & ~VTERM_MOD_ALT));
+                static_cast<VTermModifier>(scalar_modifiers & ~VTERM_MOD_ALT));
         } else {
-            vterm_keyboard_unichar(term_, scalar, modifiers);
+            vterm_keyboard_unichar(term_, scalar, scalar_modifiers);
         }
     }
 }

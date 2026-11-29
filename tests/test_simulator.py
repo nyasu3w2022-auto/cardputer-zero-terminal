@@ -230,6 +230,20 @@ def pty_keys():
     assert actual == expected, (actual, expected)
 
 
+def shift_space():
+    result = output / 'pty-shift-space.bin'
+    expected = b' a b '
+    script = ('import os,tty; tty.setraw(0); data=b""\n'
+              f'while len(data)<{len(expected)}: data+=os.read(0,64)\n'
+              f'open({str(result)!r},"wb").write(data)\n')
+    run = Run('pty-shift-space', ['python3', '-c', script])
+    for key in ['shift+space', 'a', 'Shift_R+space', 'b', 'space']:
+        run.key(key)
+    run.end(quit=False)
+    actual = result.read_bytes()
+    assert actual == expected, (actual, expected)
+
+
 def pty_size():
     first, second = output / 'size-before.txt', output / 'size-after.txt'
     script = (f'stty size > {shlex.quote(str(first))}; '
@@ -347,6 +361,7 @@ for name, function in [('default', default), ('toggle ignores repeat', toggle_ho
                        ('large selection is idempotent', large_manual),
                        ('clickable virtual keyboard', virtual_keys),
                        ('real PTY key bytes / local isolation', pty_keys),
+                       ('Shift Space is plain space in real PTY', shift_space),
                        ('PTY size remains 25 80', pty_size),
                        ('Ctrl+C interrupts foreground process', interrupt),
                        ('real Alt Ctrl Shift are preserved', pty_modifiers),

@@ -1,0 +1,193 @@
+ZRTerm v0.1.6 preview — verified 2026-11-28/29
+Japanese fallback: user adopted current v0.1.5 implementation on 2026-11-28.
+Changes: child shell/command starts in HOME; child HOME/PWD synchronized; parent cwd/environment untouched.
+Unset/empty HOME uses account directory; invalid explicit HOME is a startup error.
+Shift+Space sends byte 0x20; Ctrl/Alt and other characters/keys retain their modifiers.
+Linux Debug and ARM64 Release build: PASS using existing presets.
+No device installation or ARM execution performed. HOME/Shift+Space hardware verification awaits user.
+No new font bundled/downloaded; no store submission/reservation or repository visibility change.
+Historical Japanese measurements are unchanged, not hardware performance benchmarks.
+Read-only final code review: approved; no correctness issues found.
+
+
+=== ctest ===
+Test project /home/ubuntu/cardputer-zero-terminal/build/linux-x86-64
+    Start 1: terminal_core
+1/6 Test #1: terminal_core ....................   Passed    0.01 sec
+    Start 2: pty_session
+2/6 Test #2: pty_session ......................   Passed    1.12 sec
+    Start 3: terminal_input
+3/6 Test #3: terminal_input ...................   Passed    0.01 sec
+    Start 4: bitmap_font
+4/6 Test #4: bitmap_font ......................   Passed    0.08 sec
+    Start 5: system_font_fallback
+5/6 Test #5: system_font_fallback .............   Passed    0.06 sec
+    Start 6: terminal_rendering
+6/6 Test #6: terminal_rendering ...............   Passed    0.12 sec
+
+[0;32m100% tests passed[0;0m out of 6
+
+Total Test time (real) =   1.41 sec
+
+=== pty ===
+PASS forkpty shell size environment and exit status
+PASS explicit commands start in inherited HOME without changing parent
+PASS unset and empty HOME resolve the current account home
+PASS invalid HOME fails synchronously cleans up and permits restart
+PASS interactive shell input and FIFO text
+PASS binary partial writes queued losslessly and queue overflow atomic
+PASS bounded drain and trailing child output
+PASS exec errors invalid arguments and restart
+PASS exclusive session and bounded signal escalation cleanup
+PASS foreground group killed even after shell exits
+PASS signal exit code
+PASS empty argv uses SHELL
+12/12 PTY tests passed
+
+=== core ===
+PASS viewport defaults and compact margins
+PASS viewport clamps every edge and extreme pan delta
+PASS manual mode and no implicit resume
+PASS zoom preserves manual origin and follow state
+PASS large margins and hidden cursor suppress follow
+PASS cursor visibility and batched final position
+PASS ANSI movement erase and revisions
+PASS indexed and truecolour SGR with attributes
+PASS split UTF8 and combining/wide characters
+PASS Japanese combining kana width is independent of receive boundaries
+PASS alternate screen restoration
+PASS fixed 80x25 wrap scroll and size replies
+PASS terminal keys modifiers and application mode
+PASS Shift Space emits ordinary space without CSI-u
+PASS split title OSC and malformed text replacement
+15/15 core tests passed
+
+=== input ===
+PASS safe defaults
+PASS all Fn raw/media/scan actions
+PASS Q/zoom/quit one shot
+PASS media and USB isolation
+PASS release capture
+PASS terminal route capture
+PASS kernel repeat ownership
+PASS fallback repeat ownership
+PASS repeat timing and multikey
+PASS terminal repeat and orphans
+PASS Fn arrows versus Ctrl+C
+PASS modifiers and Caps
+PASS Caps repeat and LED
+PASS Sym punctuation and Shift lock
+PASS all v5 Sym printed symbols
+PASS Sym release and repeat capture
+PASS Sym modifiers and USB isolation
+PASS Sym libvterm output bytes
+PASS all standard keys
+PASS initial snapshot quarantine
+PASS SYN_DROPPED resync
+PASS scan consumption
+PASS invalid events and callback mutation
+PASS evdev failure cleanup
+24 input tests passed (no LVGL or input device required)
+
+=== simulator ===
+PASS default
+PASS toggle ignores repeat
+PASS pan repeat and Fn release order
+PASS zoom preserves manual top-left
+PASS large selection is idempotent
+PASS clickable virtual keyboard
+PASS real PTY key bytes / local isolation
+PASS Shift Space is plain space in real PTY
+PASS PTY size remains 25 80
+PASS Ctrl+C interrupts foreground process
+PASS real Alt Ctrl Shift are preserved
+PASS Vim full-screen edit and save
+PASS manual mode survives typing and new output
+PASS status compact AUTO colors
+PASS status compact MAN colors after Fn+Q
+PASS status compact AUTO colors after second Fn+Q
+PASS status MAN colors after Fn pan
+PASS status MAN colors survive large zoom
+PASS status large AUTO colors
+19 simulator integration checks passed
+
+=== japanese-rendering ===
+Using actual system font: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+PASS compact: missing Japanese replaces question marks
+PASS compact: ASCII and box drawing are byte-identical
+PASS compact: Japanese consumes two cells; next ASCII stays at column 6
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:93: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return tuple(pixel != background for pixel in image.getdata())
+PASS compact: precomposed/decomposed dakuten and handakuten glyph cells match
+PASS compact: ANSI styles preserve two-cell allocation and following ASCII
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:97: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels = set(image.getdata())
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:145: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for a, b in zip(cell(auto, 6, 0, 2).getdata(), cell(auto, 7, 0, 2).getdata())))
+PASS compact: foreground/background and reverse retain glyph alpha
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  set(cell(auto, 8, 0, 2).getdata()) == {BG} and
+PASS compact: conceal suppresses Japanese and underline covers allocated width
+PASS compact: missing explicit font is nonfatal and preserves old terminal pixels
+PASS compact: missing explicit font displays NO FONT
+PASS compact: unsupported U+10FFFF retains question-mark fallback
+PASS compact: wide glyph clips at viewport right edge without wrapping there
+PASS compact: wide glyph wraps at real PTY column 80, not viewport width
+PASS compact: explicit Noto and automatic discovery agree
+PASS compact: repeat capture and state are deterministic
+PASS large: missing Japanese replaces question marks
+PASS large: ASCII and box drawing are byte-identical
+PASS large: Japanese consumes two cells; next ASCII stays at column 6
+PASS large: precomposed/decomposed dakuten and handakuten glyph cells match
+PASS large: existing halfwidth kana are byte-identical
+PASS large: ANSI styles preserve two-cell allocation and following ASCII
+PASS large: foreground/background and reverse retain glyph alpha
+PASS large: conceal suppresses Japanese and underline covers allocated width
+PASS large: missing explicit font is nonfatal and preserves old terminal pixels
+PASS large: missing explicit font displays NO FONT
+PASS large: unsupported U+10FFFF retains question-mark fallback
+PASS large: wide glyph clips at viewport right edge without wrapping there
+PASS large: wide glyph wraps at real PTY column 80, not viewport width
+PASS large: explicit Noto and automatic discovery agree
+PASS large: repeat capture and state are deterministic
+29 Japanese rendering integration checks passed; captures: /home/ubuntu/cardputer-zero-terminal/build/japanese-rendering-tests-v0.1.6
+
+=== store-policy ===
+Registry snapshot: 2026-11-27T19:18:44+08:00
+Official metadata blockers: 0
+Official metadata warnings: 0
+No upload, reservation, installation, or repository visibility change performed.
+
+=== ARM64 package verification (before final repack) ===
+-- app-builder/package validation passed
+test_01_control_identity (__main__.PackageIdentity.test_01_control_identity) ... ok
+test_02_no_conflicts_replaces_or_provides (__main__.PackageIdentity.test_02_no_conflicts_replaces_or_provides) ... ok
+test_03_dependencies_preserved (__main__.PackageIdentity.test_03_dependencies_preserved) ... ok
+test_04_canonical_executable (__main__.PackageIdentity.test_04_canonical_executable) ... ok
+test_05_real_aarch64_elf (__main__.PackageIdentity.test_05_real_aarch64_elf) ... ok
+test_06_embedded_help_identity (__main__.PackageIdentity.test_06_embedded_help_identity) ... ok
+test_07_no_unused_config_or_audio (__main__.PackageIdentity.test_07_no_unused_config_or_audio) ... ok
+test_08_runtime_assets_and_fonts (__main__.PackageIdentity.test_08_runtime_assets_and_fonts) ... ok
+test_09_documentation_layout (__main__.PackageIdentity.test_09_documentation_layout) ... ok
+test_10_applaunch_desktop (__main__.PackageIdentity.test_10_applaunch_desktop) ... ok
+test_11_icon_matches_repository (__main__.PackageIdentity.test_11_icon_matches_repository) ... ok
+test_12_canonical_namespace_layout (__main__.PackageIdentity.test_12_canonical_namespace_layout) ... ok
+test_13_no_service_or_maintainer_scripts (__main__.PackageIdentity.test_13_no_service_or_maintainer_scripts) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.225s
+
+OK
+Read-only archive inspection only; no package installation or ARM execution was performed.
+Architecture: arm64
+Depends: ncurses-term, libc6 (>= 2.38), libstdc++6 (>= 13.2), libgcc-s1, libfreetype6, libpng16-16, libjpeg62-turbo, zlib1g
+Description: 80x25 virtual terminal with a cursor-following viewport
+Maintainer: nyasu3w2022-auto <252837704+nyasu3w2022-auto@users.noreply.github.com>
+Package: zrterm
+Priority: optional
+Section: utils
+Version: 0.1.6-rev1
+Installed-Size: 3572
+
+Previous v0.1.5 DEB/source/checksums: SHA256 unchanged.
+Final documentation/logs included by repack; final recheck retained outside archive to avoid self-referential log changes.

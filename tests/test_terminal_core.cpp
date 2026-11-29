@@ -217,6 +217,22 @@ int main() {
             model.feed("\x1b[20h"); model.send_key(VTERM_KEY_ENTER);
             check(output == "\r\n", "newline mode");
         }},
+        {"Shift Space emits ordinary space without CSI-u", [] {
+            TerminalModel model;
+            std::string output;
+            model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            model.send_text(" ", VTERM_MOD_SHIFT);
+            model.send_text(" ", VTERM_MOD_SHIFT);
+            check(output == "  ", "Shift Space and repeat must be plain spaces"); output.clear();
+            model.send_text("A B日本", VTERM_MOD_SHIFT);
+            check(output == "A B日本", "shifted mixed text remains intact"); output.clear();
+            model.send_text(" ", static_cast<VTermModifier>(VTERM_MOD_SHIFT | VTERM_MOD_ALT));
+            check(output == "\x1b ", "Alt Space retains ESC prefix"); output.clear();
+            model.send_text(" ", static_cast<VTermModifier>(VTERM_MOD_SHIFT | VTERM_MOD_CTRL));
+            check(output == std::string(1, '\0'), "Ctrl Space retains NUL"); output.clear();
+            model.send_key(VTERM_KEY_TAB, VTERM_MOD_SHIFT);
+            check(output == "\x1b[Z", "Shift Tab is not normalized to plain Tab");
+        }},
         {"split title OSC and malformed text replacement", [] {
             TerminalModel model;
             model.feed("\x1b]2;日本"); model.feed(" shell\x1b"); model.feed("\\");
