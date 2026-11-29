@@ -1,6 +1,6 @@
 # ZRTermのストア準備・ガイドライン点検
 
-現行正式版は`1.0`です。GitHub保守の依頼に基づき、対応ソースをcommit／pushし、公開中の[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)へ検証済みDEB・対応ソース・チェックサムを登録しました。採用済み`0.1.7-preview2`と機能は同じです。preview2の実機報告とは別に、正式DEB `zrterm_1.0_arm64.deb`について1.0の実機確認完了・問題なしとの報告を受領済みです。旧Releaseの23添付資産は公開対象から除外済みで、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。**ストア提出と動画アップロードは未実施です。**
+現行正式版は`1.0`です。GitHub保守の依頼に基づき、対応ソースをcommit／pushし、公開中の[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)へ検証済みDEB・対応ソース・チェックサムを登録しました。採用済み`0.1.7-preview2`と機能は同じです。preview2の実機報告とは別に、正式DEB `zrterm_1.0_arm64.deb`について1.0の実機確認完了・問題なしとの報告を受領済みです。旧Releaseの23添付資産は公開対象から除外済みで、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。**2026-11-29、正式ストア提出[PR #1094](https://github.com/CardputerZero/packages/pull/1094)を作成し、実機動画も投稿済みです。PRはopen・未mergeで、ストア掲載完了ではありません。**
 
 ## 中心となる表示機能と掲載文
 
@@ -52,17 +52,17 @@ preview1以降の新DEBには、LVGL v9.5.0の著作権表示とMIT全文を`/us
 
 1.0の実機確認記録は[1.0実機確認記録](device-confirmation-v1.0-ja.md)を参照してください。1.0のビルド・テスト結果は[test-logs/identity-v1.0.log](test-logs/identity-v1.0.log)へ実測として新規保存しました。Linux／ARM64ビルド、CTest6/6、SDL／実PTY29/29、日本語描画61/61が成功しました。preview2の[test-logs/identity-v0.1.7.log](test-logs/identity-v0.1.7.log)とpreview1の[test-logs/identity-v0.1.7-preview1.log](test-logs/identity-v0.1.7-preview1.log)は当時の記録としてそのまま保持します。ARMはクロスビルドとアーカイブ検査であり、x86_64開発ホストでARMバイナリを実行した意味ではありません。
 
-2026-11-29 20:15 JSTに公式ポリシーを画像差し替え後の状態で再検査し、阻止エラー0件・警告0件でした。最新カタログ commit `733ef51085232ef944d745205d0180ed9a73e096`（20:12 JST取得）の配信registry243件・main243件・open PR36件にZRTerm／zrterm／ZRTMの衝突はありませんが、予約ではなく提出直前の再確認が必要です。[4] 公式CLIローカル検査はPASS、正式filenameはrevisionなしでCLI／CIに対応します。dry-run・publishはいずれも未実施です。
+提出前の検査記録として、2026-11-29 20:15 JSTに公式ポリシーを画像差し替え後の状態で再検査し、阻止エラー0件・警告0件でした。当時の最新カタログ commit `733ef51085232ef944d745205d0180ed9a73e096`（20:12 JST取得）の配信registry243件・main243件・open PR36件にZRTerm／zrterm／ZRTMの衝突はありませんでしたが、予約ではなく提出直前の再確認が必要との記録でした。[4] 公式CLIローカル検査はPASS、正式filenameはrevisionなしでCLI／CIに対応します。この検査時点ではdry-run・publishはいずれも未実施でした。
 
 ## 採用済みの英語字幕付き実機動画
 
-`zrterm-preview2-demo-subtitled-en.mp4`はユーザー採用済みです。動画はDEBとは別添で、8,689,348 bytes、138.633333秒、640×412、GPS情報除去済みです。これらは動画の情報であり、1.0のDEB容量やSHAではありません。撮影時の版はpreview2で、1.0と機能は同じです。字幕の採用は外部公開・ストア提出・動画添付の実行承認ではありません。
+`zrterm-preview2-demo-subtitled-en.mp4`はユーザー採用済みです。動画はDEBとは別添で、8,689,348 bytes、138.633333秒、640×412、GPS情報除去済みです。これらは動画の情報であり、1.0のDEB容量やSHAではありません。撮影時の版はpreview2で、1.0と機能は同じです。2026-11-29、[提出PRコメント](https://github.com/CardputerZero/packages/pull/1094#issuecomment-7255424024)へ投稿済みで、preview2撮影・1.0と機能同一であることを明記しています。
 
-## ストア提出までの未完了項目
+## ストア提出状況と残る確認
 
-旧Releaseの23添付資産は公開対象から除外済みで、私的バックアップと旧Phosphor全文通知の追補も用意しました。1.0のDEB・対応ソース・掲載情報は照合済みで、対応コミットはv1.0タグに確定しました。掲載内容との最終一致確認は残っています。2026-11-29、ログインなしでリポジトリ・Release・対応ソースを閲覧でき、3配布物を取得できることを確認しました。ダウンロードしたDEB・ソース・チェックサムは原本と一致し、旧23添付資産のURLは404でした。正式1.0の実機確認完了・問題なしとの報告を受領済みです。初回審査には起動・主な機能・終了を含む実機動画の提出PRコメントへの添付が必要で、動画アップロード・提出は未実施です。[5]
+旧Releaseの23添付資産は公開対象から除外済みで、私的バックアップと旧Phosphor全文通知の追補も用意しました。1.0のDEB・対応ソース・掲載情報は照合済みで、対応コミットはv1.0タグに確定しました。2026-11-29、ログインなしでリポジトリ・Release・対応ソースを閲覧でき、3配布物を取得できることを確認しました。ダウンロードしたDEB・ソース・チェックサムは原本と一致し、旧23添付資産のURLは404でした。正式1.0の実機確認完了・問題なしとの報告を受領済みです。初回審査に必要な起動・主な機能・終了を含む実機動画は、提出PRコメントへ投稿済みです。[5]
 
-GitHub同期と公開中のv1.0 Release登録は保守依頼に基づき実施済みです。ストア提出は未実施です。対応ソース、タグ、配布物のSHAは確定しており、公開中の配布物は同じv1.0のソースを基準とします。ストアPR／fork／buffer／staging upload／動画uploadは未実施です。
+正式ストア提出PR #1094はopen・未mergeです。公式CIの`Capture Submission to Staging/capture`と`Validate Package PR/validate`は両方successで、公式stagingへコピーされたDEBのSHA-256は元の`69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591`と一致します。新規アプリの初回提出なので自動mergeされず、運営の実機動画・内容確認と手動mergeを待っています。共有コード`ZRTM`は提出済みですが、ストア掲載・確保確定ではありません。対応ソース、タグ、配布物のSHAは確定しており、公開中の配布物は同じv1.0のソースを基準とします。詳細は[1.0ストア提出記録](store-submission-v1.0-ja.md)を参照してください。
 
 ## References
 

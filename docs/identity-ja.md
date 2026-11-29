@@ -1,10 +1,10 @@
 # 1.0 — ZRTermの識別名と手動削除方針
 
-現行正式版は`1.0`です。採用済みpreview2から機能は変更せず、版番号・配布文書・通知を整え、対応ソースをcommit／pushして[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)へ検証済み配布物を登録しました。v1.0 Releaseとリポジトリは公開中です。旧Releaseの23添付資産は公開対象から除外し、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。正式DEB `zrterm_1.0_arm64.deb`の1.0実機確認はユーザーから完了・問題なしとの報告を受領済みです。詳細は[1.0実機確認記録](device-confirmation-v1.0-ja.md)を参照してください。ストア提出は未実施です。配布ソースはv1.0タグと全195ファイルが一致し、mainの後続文書整理によってDEBやアーカイブを再生成していません。
+現行正式版は`1.0`です。採用済みpreview2から機能は変更せず、版番号・配布文書・通知を整え、対応ソースをcommit／pushして[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)へ検証済み配布物を登録しました。v1.0 Releaseとリポジトリは公開中です。旧Releaseの23添付資産は公開対象から除外し、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。正式DEB `zrterm_1.0_arm64.deb`の1.0実機確認はユーザーから完了・問題なしとの報告を受領済みです。詳細は[1.0実機確認記録](device-confirmation-v1.0-ja.md)を参照してください。2026-11-29、正式ストア提出[PR #1094](https://github.com/CardputerZero/packages/pull/1094)を作成済みで、open・未mergeです。公式CIは成功し、運営の実機動画・内容確認と手動merge待ちです。配布ソースはv1.0タグと全195ファイルが一致し、mainの後続文書整理によってDEBやアーカイブを再生成していません。
 
 ## 1.0で使う識別名
 
-表示名は**ZRTerm**、実行名・Debianパッケージ名は**zrterm**、共有コードは**ZRTM**です。CMakeプロジェクトとターゲット、vcpkg、app-builderの`package_name`／`bin_name`、ログタグの識別名は維持します。GitHubリポジトリ`nyasu3w2022-auto/cardputer-zero-terminal`とURLも変更しません。共有コードは準備用設定で、予約・ストア掲載済みではありません。
+表示名は**ZRTerm**、実行名・Debianパッケージ名は**zrterm**、共有コードは**ZRTM**です。CMakeプロジェクトとターゲット、vcpkg、app-builderの`package_name`／`bin_name`、ログタグの識別名は維持します。GitHubリポジトリ`nyasu3w2022-auto/cardputer-zero-terminal`とURLも変更しません。共有コード`ZRTM`はストア提出済みですが、掲載・確保確定ではありません。
 
 ```text
 表示名:                  ZRTerm
@@ -25,7 +25,7 @@ Debianの版数:            1.0
 
 ランチャーは`Name=ZRTerm`、`Exec=/usr/bin/zrterm`、`Icon=share/images/zrterm.png`です。旧予約設定は既に除去済みで、現行パッケージには含めません。起動設定は引数で指定します。旧パッケージの手動削除方針を維持し、`Conflicts`／`Replaces`／`Provides`、移行処理、旧名互換リンク、削除スクリプトは追加しません。
 
-preview2での53×16／40×12、短いEsc、約1秒のバー表示と途中解除、約3秒の終了、およびFn+QとFn+WASDを含む通常利用の報告は、正式1.0の実機確認とは別の報告として保持します。正式1.0について受領した報告は実機確認完了・問題なしです。Fn+Escの個別確認、全キー・性能・長期安定性の検証を意味しません。採用済み英語字幕動画もpreview2撮影であり、1.0とは機能が同じです。
+preview2での53×16／40×12、短いEsc、約1秒のバー表示と途中解除、約3秒の終了、およびFn+QとFn+WASDを含む通常利用の報告は、正式1.0の実機確認とは別の報告として保持します。正式1.0について受領した報告は実機確認完了・問題なしです。Fn+Escの個別確認、全キー・性能・長期安定性の検証を意味しません。採用済み英語字幕動画もpreview2撮影であり、1.0とは機能が同じです。GPS情報除去済みの動画は、その旨を明記して[提出PRコメント](https://github.com/CardputerZero/packages/pull/1094#issuecomment-7255424024)へ投稿済みです。
 
 preview1・preview2・旧v0.1.6の成果物、過去のログ、Git履歴とタグは維持します。旧Releaseの23添付資産は公開対象から除外済みで、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。旧Phosphor全文通知も追補済みです。以下の旧版記録は当時の仕様として保存し、現在の配布仕様と混同しません。
 

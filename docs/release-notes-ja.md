@@ -6,11 +6,13 @@
 
 preview2では、53×16・40×12の両方で短いEscの通常動作、約1秒保持でのバー表示と途中releaseによる取消、約3秒保持での終了を確認し、Fn+QとFn+WASDを含む通常利用にも不具合は報告されていません。これとは別に、正式版`zrterm_1.0_arm64.deb`について、ユーザーから1.0の実機確認完了・問題なしとの報告を受領しました。詳細は[1.0実機確認記録](device-confirmation-v1.0-ja.md)を参照してください。この報告はFn+Escの個別確認、全キー・性能・長期安定性の検証を意味しません。
 
-英語字幕付き実機動画`zrterm-preview2-demo-subtitled-en.mp4`はユーザー採用済みです。撮影時の版はpreview2で、1.0は同じ機能です。動画はGPS情報除去済みで、未アップロードです。
+英語字幕付き実機動画`zrterm-preview2-demo-subtitled-en.mp4`はユーザー採用済みです。撮影時の版はpreview2で、1.0は同じ機能です。GPS情報除去済みの動画を2026-11-29に[提出PRコメント](https://github.com/CardputerZero/packages/pull/1094#issuecomment-7255424024)へ投稿し、preview2撮影・1.0と機能同一であることを明記しています。
 
 1.0のビルドと検証結果は[test-logs/identity-v1.0.log](test-logs/identity-v1.0.log)へ新規保存しました。Linux／ARM64ビルド、CTest6/6、SDL／実PTY29/29、日本語描画61/61、パッケージ検査13/13が成功しています。過去のログを1.0の検証結果として流用していません。正式DEBは1,823,842 byte、SHA-256 `69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591`です。配布DEB・ソース・v1.0タグは不変です。
 
-preview1・preview2・旧v0.1.6の成果物は固定保存し、過去のログと以下のpreview2履歴も維持します。旧Releaseの23添付資産は公開対象から除外し、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。旧Phosphorの全文通知は[旧フォント通知](historical-font-notice-ja.md)として追補済みです。ストア提出と動画アップロードは未実施です。
+preview1・preview2・旧v0.1.6の成果物は固定保存し、過去のログと以下のpreview2履歴も維持します。旧Releaseの23添付資産は公開対象から除外し、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。旧Phosphorの全文通知は[旧フォント通知](historical-font-notice-ja.md)として追補済みです。
+
+2026-11-29、正式ストア提出[PR #1094](https://github.com/CardputerZero/packages/pull/1094)を作成しました。PRはopen・未mergeです。公式CIの`Capture Submission to Staging/capture`と`Validate Package PR/validate`は両方successで、公式stagingへコピーされたDEBのSHA-256は上記の配布原本と一致します。新規アプリの初回提出なので自動mergeされず、運営の実機動画・内容確認と手動merge待ちです。ストア掲載完了ではなく、共有コード`ZRTM`も提出済みですが掲載・確保確定ではありません。詳細は[1.0ストア提出記録](store-submission-v1.0-ja.md)を参照してください。
 
 ## 0.1.7-preview2 — Esc長押し終了・掲載文改訂のローカル確認版（履歴）
 
