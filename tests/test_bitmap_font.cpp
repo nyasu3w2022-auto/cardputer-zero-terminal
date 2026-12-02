@@ -7,7 +7,7 @@ void require(bool condition, const char* message) {
 }
 int main() {
     try {
-        for (const auto& size : {std::pair<int,int>{6,10}, {8,13}}) {
+        for (const auto& size : {std::pair<int,int>{4,6}, {6,10}, {8,13}}) {
             terminal::BitmapFont font;
             std::string error;
             const auto name = std::to_string(size.first) + "x" + std::to_string(size.second) + ".bdf";

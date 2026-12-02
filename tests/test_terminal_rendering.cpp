@@ -150,6 +150,94 @@ void check_geometry(terminal::TerminalScreen& screen, terminal::ViewportMode mod
         solid_crop(warning,right,0,320-right,170,0,"Long warning right border");
     }
 }
+void check_overview(terminal::TerminalScreen& screen) {
+    terminal::Viewport viewport;
+    viewport.set_mode(terminal::ViewportMode::Overview80x25);
+    require(viewport.columns()==80 && viewport.rows()==25 &&
+            viewport.cell_width()==4 && viewport.cell_height()==6,"Overview geometry is 80x25 at 4x6");
+    terminal::TerminalModel model;
+    model.feed("\x1b[?25l\x1b[48;2;17;29;43m\x1b[2J\x1b[H"
+               "X\x1b[1;80HX\x1b[25;1HX\x1b[25;80HX\x1b[H");
+    screen.render(model,viewport,true);
+    const auto actual = capture(screen);
+    bool ink = false;
+    for (int y=0; y<6; ++y)
+        for (int x=0; x<4; ++x) ink |= pixel(actual,x,y)!=0x111d2b;
+    require(ink,"Overview glyph must contain ink");
+    equal_crop(actual,0,0,actual,316,0,4,6,"Overview final column");
+    equal_crop(actual,0,0,actual,0,144,4,6,"Overview final row");
+    equal_crop(actual,0,0,actual,316,144,4,6,"Overview bottom-right cell");
+    solid_crop(actual,4,144,312,6,0x111d2b,"All 25 terminal rows stay visible");
+    solid_crop(actual,0,150,320,10,0,"Overview gap before readable status");
+    terminal::Viewport compact;
+    const std::string text="AUTO 80x25 X01-80 Y01-25";
+    terminal::TerminalModel oracle;
+    oracle.feed("\x1b[?25l\x1b[38;2;135;210;255m\x1b[48;2;20;25;32m"+text);
+    screen.render(oracle,compact,true);
+    const auto reference=capture(screen);
+    equal_crop(actual,0,160,reference,1,0,static_cast<int>(text.size())*6,10,
+               "Overview status uses the readable 6x10 font");
+    viewport.toggle_follow();
+    screen.render(model,viewport,true);
+    const auto manual=capture(screen);
+    equal_crop(actual,0,0,manual,0,0,320,150,"Overview AUTO/MAN cannot alter terminal pixels");
+}
+
+void check_help(terminal::TerminalScreen& screen) {
+    const std::vector<std::string> lines{
+        "ZRTerm 1.1~preview1", "Fn+W/A/S/D  Pan; enter MAN", "Fn+Q        AUTO / MAN",
+        "Fn+I        Larger text", "Fn+U        Smaller text", "80x25 / 53x16 / 40x12",
+        "Fn+F/Z/X/C  Terminal arrows", "Esc         Hold 3s to exit",
+        "Bar at 1s; release cancels exit", "Fn+Esc      Exit immediately", "Fn+H / Esc  Close help"
+    };
+    std::vector<Image> text_oracles;
+    terminal::Viewport large;
+    large.set_mode(terminal::ViewportMode::Large40x12);
+    for (size_t i=0;i<lines.size();++i) {
+        require(lines[i].size()<=38,"Help line fits without truncation");
+        terminal::TerminalModel oracle;
+        oracle.feed(std::string("\x1b[?25l\x1b[48;2;16;24;32m\x1b[2J\x1b[H")+
+                    (i==0 || i==lines.size()-1 ? "\x1b[38;2;135;210;255m" : "\x1b[38;2;221;221;221m")+lines[i]);
+        screen.render(oracle,large,true);
+        text_oracles.push_back(capture(screen));
+    }
+    for (auto mode : {terminal::ViewportMode::Compact53x16,terminal::ViewportMode::Large40x12,
+                      terminal::ViewportMode::Overview80x25}) {
+        terminal::Viewport viewport;
+        viewport.set_mode(mode);
+        terminal::TerminalModel model;
+        model.feed("\x1b[?25lCHILD CONTENT\x1b[4;7H");
+        const auto revision=model.revision();
+        screen.render(model,viewport,true,{},0,true,"1.1~preview1");
+        const auto help=capture(screen);
+        Image expected{320,170,std::vector<unsigned char>(320*170*3)};
+        for(int y=0;y<170;++y) for(int x=0;x<320;++x) {
+            auto p=(y*320+x)*3; expected.rgb[p]=16;expected.rgb[p+1]=24;expected.rgb[p+2]=32;
+        }
+        for(size_t i=0;i<lines.size();++i) {
+            int top=7+static_cast<int>(i)*14;
+            for(int y=0;y<13;++y) for(int x=0;x<static_cast<int>(lines[i].size())*8;++x)
+                for(int c=0;c<3;++c)
+                    expected.rgb[((top+y)*320+8+x)*3+c]=text_oracles[i].rgb[(y*320+x)*3+c];
+        }
+        equal_crop(help,0,0,expected,0,0,320,170,"Exact readable help including version and every binding");
+        require(model.revision()==revision && model.cursor().row==3 && model.cursor().col==6,
+                "Help drawing must not modify terminal cells/cursor");
+        model.feed("\x1b[1;1HNEW OUTPUT WHILE HELP OPEN");
+        screen.render(model,viewport,true,{},0,true,"1.1~preview1");
+        equal_crop(capture(screen),0,0,help,0,0,320,170,"Help remains independent of child output");
+        screen.render(model,viewport,true,{},0,true,"1.1~preview2");
+        require(capture(screen).rgb!=help.rgb,"Version is dynamic, not a hardcoded help bitmap");
+        screen.render(model,viewport,true,{},1000,false,"1.1~preview1");
+        const auto countdown=capture(screen);
+        screen.render(model,viewport,true,{},1000,true,"1.1~preview1");
+        equal_crop(capture(screen),24,39,countdown,24,39,272,92,"Countdown is on top of help");
+        screen.render(model,viewport,true);
+        require(capture(screen).rgb!=help.rgb && model.cell(0,0).chars[0]=='N',
+                "Closing help returns to the live terminal");
+    }
+}
+
 void check_cursor(terminal::TerminalScreen& screen, terminal::ViewportMode mode) {
     terminal::Viewport viewport;
     viewport.set_mode(mode);
@@ -352,6 +440,10 @@ int main() {
         check_geometry(screen,terminal::ViewportMode::Compact53x16,53,16,6,10,1,319,160);
         check_geometry(screen,terminal::ViewportMode::Large40x12,40,12,8,13,0,320,157);
         std::cout << "Exact compact/large geometry, boundary cells and AUTO/MAN status tests passed\n";
+        check_overview(screen);
+        check_help(screen);
+        check_cursor(screen,terminal::ViewportMode::Overview80x25);
+        std::cout << "Exact 80x25 boundary/status/cursor and readable help tests passed in all three modes\n";
         const terminal::ViewportMode modes[] = {terminal::ViewportMode::Compact53x16,
                                                 terminal::ViewportMode::Large40x12};
         for (auto mode : modes) check_cursor(screen,mode);
@@ -366,7 +458,8 @@ int main() {
                 check_clipping(screen,mode);
                 check_cursor(screen,mode);
             }
-            std::cout << "Japanese clipping and wide-cursor tests passed in both modes\n";
+            check_cursor(screen,terminal::ViewportMode::Overview80x25);
+            std::cout << "Japanese clipping and wide-cursor tests passed (including Overview cursor)\n";
         }
     } catch (const std::exception& e) {
         std::cerr << "Rendering test failure: " << e.what() << '\n';

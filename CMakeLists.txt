@@ -3,11 +3,10 @@
 #
 # SPDX-License-Identifier: MIT
 #
-
 cmake_minimum_required(VERSION 3.31)
-
-project(zrterm VERSION 1.0 LANGUAGES C CXX)
-
+project(zrterm VERSION 1.1 LANGUAGES C CXX)
+# Debian '~' sorts this device-test preview before the eventual stable 1.1.
+set(APP_RELEASE_VERSION "${PROJECT_VERSION}~preview1" CACHE STRING "Full application and Debian upstream version")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -574,7 +573,7 @@ target_include_directories(${PROJECT_NAME}_core
 target_compile_definitions(${PROJECT_NAME}_core
     PUBLIC
         APP_NAME="${APP_NAME}"
-        APP_VERSION="${PROJECT_VERSION}"
+        APP_VERSION="${APP_RELEASE_VERSION}"
         APP_CMAKE_ASSETS_ROOT="${APP_ASSETS_ROOT}"
         APP_SOURCE_ASSETS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets"
         APP_FRAMEBUFFER_DEVICE="${APP_FRAMEBUFFER_DEVICE}"

@@ -157,6 +157,12 @@ bool is_modifier_key(SDL_Keycode key) {
            key == SDLK_CAPSLOCK || key == SDLK_NUMLOCKCLEAR || key == SDLK_SCROLLLOCK;
 }
 
+bool is_pan(terminal::LocalAction action) {
+    using terminal::LocalAction;
+    return action == LocalAction::PanUp || action == LocalAction::PanLeft ||
+           action == LocalAction::PanDown || action == LocalAction::PanRight;
+}
+
 uint16_t modifier_flag(SDL_Keycode key) {
     switch (key) {
         case SDLK_LSHIFT: return KMOD_LSHIFT;
@@ -172,6 +178,7 @@ uint16_t modifier_flag(SDL_Keycode key) {
 std::string duplicate_text_candidate(SDL_Keycode key, uint16_t modifiers) {
     if (const auto character = terminal_ascii(key, modifiers)) return std::string(1, character);
     switch (key) {
+        case SDLK_ESCAPE: return std::string(1, '\x1b');
         case SDLK_KP_0: return "0";
         case SDLK_KP_1: return "1";
         case SDLK_KP_2: return "2";
@@ -395,6 +402,8 @@ void DesktopSimulatorFrame::set_terminal_input_callback(terminal::InputCallback 
     terminal_input_callback_ = std::move(callback);
     terminal_pressed_keys_.clear();
     terminal_suppressed_text_.clear();
+    terminal_blocked_text_.clear();
+    terminal_text_needs_keydown_ = terminal_modal_;
     terminal_sdl_modifiers_ = static_cast<uint16_t>(SDL_GetModState());
     terminal_held_modifiers_ = terminal_sdl_modifiers_ & (KMOD_SHIFT | KMOD_CTRL | KMOD_ALT);
     terminal_fn_pressed_ = (terminal_sdl_modifiers_ & KMOD_RALT) != 0;
@@ -403,8 +412,39 @@ void DesktopSimulatorFrame::set_terminal_input_callback(terminal::InputCallback 
         keypad_->set_terminal_input_callback(terminal_input_callback_);
         keypad_->physical_modifiers_ = terminal_modifiers(terminal_sdl_modifiers_);
         keypad_->physical_fn_active_ = terminal_fn_pressed_;
+        keypad_->set_terminal_modal(terminal_modal_);
     }
     if (terminal_input_callback_) quarantine_terminal_keys();
+}
+
+void DesktopSimulatorFrame::capture_terminal_text(const std::string& candidate, bool suppress) {
+    if (candidate.empty()) return;
+    const auto capture = [this, suppress](const std::string& text) {
+        if (suppress) terminal_blocked_text_.insert(text);
+        else terminal_blocked_text_.erase(text);
+    };
+    capture(candidate);
+    // SDL may deliver the character after Shift has changed. Keep both letter
+    // cases owned by the original chord until a new ordinary down of that key.
+    if (candidate.size() == 1 && candidate[0] >= 'a' && candidate[0] <= 'z')
+        capture(std::string(1, static_cast<char>(candidate[0] - 'a' + 'A')));
+    else if (candidate.size() == 1 && candidate[0] >= 'A' && candidate[0] <= 'Z')
+        capture(std::string(1, static_cast<char>(candidate[0] - 'A' + 'a')));
+}
+
+void DesktopSimulatorFrame::set_terminal_modal(bool modal) {
+    terminal_modal_ = modal;
+    if (modal) {
+        terminal_text_needs_keydown_ = true;
+        for (auto& entry : terminal_pressed_keys_) {
+            auto& press = entry.second;
+            press.quarantined = true;
+            press.suppress_text = true;
+            capture_terminal_text(press.suppressed_text, true);
+        }
+    }
+    // Never call quarantine_terminal_keys() here: it cancels EscapeHold.
+    if (keypad_) keypad_->set_terminal_modal(modal);
 }
 
 void DesktopSimulatorFrame::quarantine_terminal_keys() {
@@ -416,7 +456,11 @@ void DesktopSimulatorFrame::quarantine_terminal_keys() {
         if (!keys[scan]) continue;
         TerminalPress press{};
         press.quarantined = true;
-        terminal_pressed_keys_[SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(scan))] = press;
+        press.suppress_text = true;
+        const auto key = SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(scan));
+        press.suppressed_text = duplicate_text_candidate(key, terminal_sdl_modifiers_);
+        capture_terminal_text(press.suppressed_text, true);
+        terminal_pressed_keys_[key] = press;
     }
 }
 
@@ -580,7 +624,8 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
                 const bool duplicate = suppress_terminal_text_ && !terminal_suppressed_text_.empty() &&
                     text == terminal_suppressed_text_;
                 suppress_terminal_text_ = false;
-                if (duplicate || terminal_fn_pressed_ ||
+                if (terminal_modal_ || terminal_text_needs_keydown_ ||
+                    terminal_blocked_text_.count(text) || duplicate || terminal_fn_pressed_ ||
                     (terminal_sdl_modifiers_ & (KMOD_CTRL | KMOD_LALT | KMOD_RALT)) ||
                     (keypad_ && keypad_->fn_active_)) {
                     return;
@@ -658,10 +703,9 @@ void DesktopSimulatorFrame::handle_terminal_key(const SDL_Event& event) {
         suppress_terminal_text_ = press.suppress_text;
         terminal_suppressed_text_ = press.suppressed_text;
         if (press.escape_hold && terminal_escape_hold_.held()) return;
-        // Toggle and Quit are edges, whereas pans and terminal keys may repeat.
+        // All local actions are edges except pan (including help and zoom).
         if (press.emit && !(press.event.kind == terminal::TerminalInputEvent::Kind::Local &&
-                            (press.event.action == terminal::LocalAction::ToggleFollow ||
-                             press.event.action == terminal::LocalAction::Quit))) {
+                            !is_pan(press.event.action))) {
             terminal_input_callback_(press.event);
         }
         return;
@@ -695,18 +739,28 @@ void DesktopSimulatorFrame::handle_terminal_key(const SDL_Event& event) {
         }
     }
     // For ordinary text, SDL_TEXTINPUT is the sole source (including UTF-8/IME).
-    if (press.suppress_text) press.suppressed_text = duplicate_text_candidate(key, terminal_sdl_modifiers_);
+    press.suppressed_text = duplicate_text_candidate(key, terminal_sdl_modifiers_);
     press.escape_hold = key == SDLK_ESCAPE && !fn && input.modifiers == VTERM_MOD_NONE &&
         !(terminal_sdl_modifiers_ & (KMOD_GUI | KMOD_ALT | KMOD_SHIFT | KMOD_CTRL)) &&
         !(keypad_ && keypad_->mode_ != DesktopVirtualKeypad::Mode::Base);
+    if (terminal_modal_) {
+        // Choose the owner on down, before the VM callback can close help.
+        press.quarantined = true;
+        press.suppress_text = true;
+        const bool allowed = press.escape_hold ||
+            (input.kind == terminal::TerminalInputEvent::Kind::Local &&
+             (input.action == terminal::LocalAction::ToggleHelp || input.action == terminal::LocalAction::Quit));
+        press.emit = press.emit && allowed;
+    }
+    capture_terminal_text(press.suppressed_text, press.suppress_text);
+    if (!press.suppress_text && !press.emit && key >= 32 && !(key & SDLK_SCANCODE_MASK))
+        terminal_text_needs_keydown_ = false;
     if (press.escape_hold) terminal_escape_hold_.arm(terminal_event_time(event.key.timestamp));
     suppress_terminal_text_ = press.suppress_text;
     terminal_suppressed_text_ = press.suppressed_text;
     terminal_pressed_keys_[key] = press;
     if (press.suppress_text && keypad_) keypad_->clear_one_shot_modifiers();
-    // A repeat without a recorded original press must not toggle follow.
-    if (press.emit && !(event.key.repeat && input.kind == terminal::TerminalInputEvent::Kind::Local &&
-                        (input.action == terminal::LocalAction::ToggleFollow || input.action == terminal::LocalAction::Quit))) {
+    if (press.emit) {
         terminal_input_callback_(input);
     }
     render();

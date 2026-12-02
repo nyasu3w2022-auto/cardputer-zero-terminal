@@ -56,6 +56,7 @@ unsigned int physical_letter(int scan) {
     case 0x21: return KEY_S;
     case 0x22: return KEY_D;
     case 0x23: return KEY_F;
+    case 0x25: return KEY_H;
     case 0x32: return KEY_Z;
     case 0x33: return KEY_X;
     case 0x34: return KEY_C;
@@ -174,6 +175,19 @@ void TerminalKeymap::set_cardputer(bool cardputer) {
     cardputer_ = cardputer;
 }
 
+void TerminalKeymap::set_modal(bool modal) {
+    modal_ = modal;
+    if (!modal) return;
+    // Preserve physical/logical modifiers, but transfer every current payload
+    // hold to the overlay until release. The independent Esc timer keeps
+    // running, including when its down synchronously closes the overlay.
+    for (unsigned int code = 0; code < KEY_CNT; ++code) {
+        auto& press = presses_[code];
+        if (press.down && (!is_modifier(code) || press.symbol))
+            press.quarantined = true;
+    }
+}
+
 void TerminalKeymap::clear() {
     presses_ = {};
     caps_ = num_ = false;
@@ -244,6 +258,7 @@ bool TerminalKeymap::local_action(unsigned int code, int scan,
     case KEY_D: case KEY_VOLUMEUP: action = LocalAction::PanRight; return true;
     case KEY_I: case KEY_BRIGHTNESSUP: action = LocalAction::ZoomIn; return true;
     case KEY_U: case KEY_BRIGHTNESSDOWN: action = LocalAction::ZoomOut; return true;
+    case KEY_H: case KEY_HELP: action = LocalAction::ToggleHelp; return true;
     case KEY_ESC: action = LocalAction::Quit; return true;
     default: return false;
     }
@@ -398,6 +413,14 @@ void TerminalKeymap::process(const input_event& event, std::uint64_t now_ms) {
     press.escape_hold = !press.local && !press.symbol && press.terminal_code == KEY_ESC &&
         modifiers() == VTERM_MOD_NONE && !fn_active() && !sym_active() &&
         !presses_[KEY_LEFTMETA].down && !presses_[KEY_RIGHTMETA].down;
+    if (modal_) {
+        // Capture ownership before the callback can reentrantly close help.
+        // Only help/quit shortcuts and the first plain Esc reach the VM.
+        press.quarantined = true;
+        const bool allowed = press.escape_hold || (press.local &&
+            (press.action == LocalAction::ToggleHelp || press.action == LocalAction::Quit));
+        if (!allowed) return;
+    }
     if (press.escape_hold) escape_hold_.arm(now);
     emit_press(press);
 }

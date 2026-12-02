@@ -24,6 +24,9 @@ public:
     explicit TerminalKeymap(InputCallback callback = {}, bool cardputer = true);
     void set_callback(InputCallback callback);
     void set_cardputer(bool cardputer);
+    // Gate normal input while help is visible. Safe from an input callback;
+    // does not cancel EscapeHold or reactivate keys when the gate closes.
+    void set_modal(bool modal);
 
     // now_ms must use one monotonic clock for process() and advance(). Test
     // code can supply a synthetic clock. MSC_SCAN is consumed by the next KEY
@@ -70,6 +73,7 @@ private:
 
     InputCallback callback_;
     bool cardputer_ = true;
+    bool modal_ = false;
     std::array<Press, KEY_CNT> presses_{};
     bool caps_ = false;
     bool num_ = false;

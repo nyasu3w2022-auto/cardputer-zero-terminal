@@ -238,6 +238,10 @@ void TerminalEvdevInput::poll() {
     }
 }
 
+void TerminalEvdevInput::set_modal(bool modal) {
+    impl_->map.set_modal(modal);
+}
+
 void TerminalEvdevInput::close() {
     if (impl_->fd >= 0) {
         if (impl_->grabbed) ::ioctl(impl_->fd, EVIOCGRAB, 0);

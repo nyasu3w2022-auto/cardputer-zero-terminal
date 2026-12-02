@@ -88,6 +88,91 @@ int main() {
             view.follow_cursor(79, 24); position(view, 40, 13);
             view.follow_cursor(35, 14); position(view, 31, 12);
         }},
+        {"all three viewport geometries and direct mode changes", [] {
+            Viewport view;
+            struct Geometry { ViewportMode mode; int columns, rows, width, height; };
+            const Geometry geometries[]{
+                {ViewportMode::Overview80x25, 80, 25, 4, 6},
+                {ViewportMode::Large40x12, 40, 12, 8, 13},
+                {ViewportMode::Compact53x16, 53, 16, 6, 10}
+            };
+            for (const auto& geometry : geometries) {
+                view.set_mode(geometry.mode);
+                check(view.mode() == geometry.mode && view.columns() == geometry.columns &&
+                      view.rows() == geometry.rows && view.cell_width() == geometry.width &&
+                      view.cell_height() == geometry.height, "direct mode geometry");
+                check(view.following(), "direct mode change preserves AUTO");
+                position(view, 0, 0);
+            }
+        }},
+        {"three mode zoom steps saturate instead of cycling", [] {
+            Viewport view;
+            view.zoom_out(); check(view.mode() == ViewportMode::Overview80x25, "compact out to overview");
+            for (int i = 0; i < 3; ++i) {
+                view.zoom_out();
+                check(view.mode() == ViewportMode::Overview80x25, "overview lower saturation");
+            }
+            view.zoom_in(); check(view.mode() == ViewportMode::Compact53x16, "overview in to compact");
+            view.zoom_in(); check(view.mode() == ViewportMode::Large40x12, "compact in to large");
+            for (int i = 0; i < 3; ++i) {
+                view.zoom_in();
+                check(view.mode() == ViewportMode::Large40x12, "large upper saturation");
+            }
+            view.zoom_out(); check(view.mode() == ViewportMode::Compact53x16, "large out to compact");
+            view.zoom_out(); check(view.mode() == ViewportMode::Overview80x25, "compact out to overview again");
+            check(view.following(), "zoom preserves AUTO");
+        }},
+        {"overview restores manual origin and clamps to destination", [] {
+            Viewport view;
+            view.pan(20, 8);
+            view.zoom_out(); position(view, 0, 0);
+            check(!view.following(), "entering overview preserves MAN");
+            view.set_mode(ViewportMode::Overview80x25);
+            view.zoom_out();
+            view.pan(INT_MAX, INT_MIN); position(view, 0, 0);
+            view.zoom_in(); position(view, 20, 8);
+            check(!view.following(), "leaving overview preserves MAN");
+            view.set_mode(ViewportMode::Large40x12);
+            view.pan(INT_MAX, INT_MAX); position(view, 40, 13);
+            view.set_mode(ViewportMode::Overview80x25); position(view, 0, 0);
+            view.set_mode(ViewportMode::Large40x12); position(view, 40, 13);
+            view.set_mode(ViewportMode::Overview80x25);
+            view.set_mode(ViewportMode::Compact53x16); position(view, 27, 9);
+            view.set_mode(ViewportMode::Overview80x25);
+            view.set_mode(ViewportMode::Large40x12); position(view, 27, 9);
+            check(!view.following(), "direct transitions preserve MAN");
+        }},
+        {"overview pan and follow are no-ops without changing follow state", [] {
+            Viewport view;
+            view.follow_cursor(79, 24); position(view, 27, 9);
+            view.set_mode(ViewportMode::Overview80x25); position(view, 0, 0);
+            for (const int delta : {0, 1, -1, INT_MAX, INT_MIN}) {
+                view.pan(delta, delta);
+                view.follow_cursor(delta, delta);
+                view.follow_cursor(delta, delta, false);
+                position(view, 0, 0);
+                check(view.following(), "overview pan cannot disable AUTO");
+            }
+            view.toggle_follow();
+            view.pan(INT_MAX, INT_MIN); view.pan(0, 0);
+            view.follow_cursor(79, 24); position(view, 0, 0);
+            check(!view.following(), "overview pan preserves MAN too");
+            view.set_mode(ViewportMode::Compact53x16); position(view, 27, 9);
+        }},
+        {"AUTO leaving overview follows the caller's current cursor", [] {
+            Viewport view;
+            view.follow_cursor(79, 24); position(view, 27, 9);
+            view.zoom_out(); position(view, 0, 0);
+            view.follow_cursor(79, 24); position(view, 0, 0);
+            view.zoom_in(); position(view, 0, 0);
+            check(view.following(), "overview round trip preserves AUTO");
+            view.follow_cursor(79, 24, false); position(view, 0, 0);
+            view.follow_cursor(79, 24); position(view, 27, 9);
+            view.set_mode(ViewportMode::Overview80x25);
+            view.set_mode(ViewportMode::Large40x12); position(view, 0, 0);
+            view.follow_cursor(0, 0); position(view, 0, 0);
+            view.follow_cursor(79, 24); position(view, 40, 13);
+        }},
         {"large margins and hidden cursor suppress follow", [] {
             Viewport view;
             view.set_mode(ViewportMode::Large40x12);

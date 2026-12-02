@@ -98,6 +98,7 @@ void all_fn_actions() {
         {KEY_D, KEY_VOLUMEUP, 0x22, LocalAction::PanRight},
         {KEY_I, KEY_BRIGHTNESSUP, 0x17, LocalAction::ZoomIn},
         {KEY_U, KEY_BRIGHTNESSDOWN, 0x16, LocalAction::ZoomOut},
+        {KEY_H, KEY_HELP, 0x25, LocalAction::ToggleHelp},
         {KEY_ESC, KEY_ESC, 0x40, LocalAction::Quit}
     };
     for (const auto& c : cases) {
@@ -115,7 +116,8 @@ void all_fn_actions() {
 }
 
 void q_zoom_quit_are_one_shot() {
-    for (auto code : {KEY_PLAYPAUSE, KEY_BRIGHTNESSUP, KEY_BRIGHTNESSDOWN, KEY_ESC}) {
+    for (auto code : {KEY_PLAYPAUSE, KEY_BRIGHTNESSUP, KEY_BRIGHTNESSDOWN,
+                      KEY_I, KEY_U, KEY_HELP, KEY_H, KEY_ESC}) {
         Harness h;
         h.key(KEY_DVD, 1);
         h.key(code, 1, 10);
@@ -133,7 +135,7 @@ void q_zoom_quit_are_one_shot() {
 void media_without_fn_and_usb_safety() {
     Harness h;
     for (auto code : {KEY_PLAYPAUSE, KEY_PREVIOUSSONG, KEY_MUTE, KEY_VOLUMEDOWN,
-                      KEY_VOLUMEUP, KEY_BRIGHTNESSUP, KEY_BRIGHTNESSDOWN})
+                      KEY_VOLUMEUP, KEY_BRIGHTNESSUP, KEY_BRIGHTNESSDOWN, KEY_HELP})
         h.tap(code);
     CHECK(h.events.empty());
     h.tap(KEY_Q, 20);
@@ -144,6 +146,7 @@ void media_without_fn_and_usb_safety() {
     usb.tap(KEY_Q, 1, 0x10);
     usb.tap(KEY_W, 2, 0x11);
     usb.tap(KEY_PREVIOUSSONG, 3, 0x11);
+    usb.tap(KEY_HELP, 4, 0x25);
     CHECK(usb.events.size() == 2);
     usb.text(0, "q");
     usb.text(1, "w");
@@ -874,6 +877,272 @@ void escape_hold_callback_cancellation_no_stale_quit() {
     CHECK(!timer.held());
 }
 
+void help_physical_capture_and_sym_unchanged() {
+    for (int mode = 0; mode < 4; ++mode) {
+        Harness h;
+        h.key(KEY_DVD, 1, 0, 0x42);
+        const auto code = mode % 2 == 0 ? KEY_H : KEY_HELP;
+        const auto scan = mode < 2 ? -1 : 0x25;
+        h.key(code, 1, 10, scan);
+        h.key(code, 1, 11, scan);
+        h.key(KEY_DVD, 0, 20, 0x42);
+        h.key(code, 2, 500, scan);
+        h.map.advance(1000);
+        CHECK(h.events.size() == 1);
+        h.local(0, LocalAction::ToggleHelp);
+        // Scan-bearing drivers may change back to the raw code on release.
+        h.key(scan >= 0 ? KEY_H : code, 0, 1001, scan);
+        h.tap(KEY_H, 1010, 0x25);
+        h.text(1, "h");
+        CHECK(h.events.size() == 2);
+    }
+    Harness physical;
+    physical.key(KEY_DVD, 1);
+    physical.tap(KEY_NEXTSONG, 10, 0x25); // matrix identity wins over Linux name
+    physical.local(0, LocalAction::ToggleHelp);
+    physical.tap(KEY_F11, 20);
+    physical.tap(KEY_F12, 30);
+    physical.special(1, static_cast<VTermKey>(VTERM_KEY_FUNCTION(11)));
+    physical.special(2, static_cast<VTermKey>(VTERM_KEY_FUNCTION(12)));
+
+    for (int mode = 0; mode < 4; ++mode) {
+        Harness sym;
+        if (mode != 3) sym.key(KEY_CD, 1, 0, 0x43);
+        const auto code = mode == 2 ? KEY_H : KEY_KPDOT;
+        const auto scan = mode == 1 ? -1 : 0x25;
+        sym.key(code, 1, 10, scan);
+        sym.key(KEY_CD, 0, 20, 0x43);
+        sym.key(code, 2, 500, scan);
+        sym.key(code, 0, 501, scan);
+        CHECK(sym.events.size() == 2);
+        sym.text(0, "<");
+        sym.text(1, "<");
+    }
+}
+
+void modal_quarantines_preexisting_holds() {
+    Harness h;
+    h.key(KEY_C, 1, 0, 0x34);
+    h.key(KEY_DVD, 1, 10, 0x42);
+    h.key(KEY_PREVIOUSSONG, 1, 20, 0x11);
+    h.text(0, "c");
+    h.local(1, LocalAction::PanUp);
+    h.map.set_modal(true);
+    h.map.set_modal(true); // idempotent, no events or timer reset
+    h.key(KEY_C, 2, 500, 0x34);
+    h.key(KEY_PREVIOUSSONG, 2, 510, 0x11);
+    h.map.advance(1000);
+    CHECK(h.events.size() == 2);
+    h.map.set_modal(false);
+    h.key(KEY_C, 1, 1010, 0x34); // duplicate down cannot reclaim ownership
+    h.key(KEY_C, 2, 1020, 0x34);
+    h.key(KEY_PREVIOUSSONG, 2, 1030, 0x11);
+    h.map.advance(5000);
+    CHECK(h.events.size() == 2);
+    h.key(KEY_C, 0, 5001, 0x34);
+    h.key(KEY_W, 0, 5002, 0x11); // release with changed raw code
+    h.tap(KEY_PREVIOUSSONG, 5010, 0x11);
+    h.local(2, LocalAction::PanUp);
+    h.key(KEY_DVD, 0, 5020, 0x42);
+    h.tap(KEY_C, 5030, 0x34);
+    h.text(3, "c");
+    CHECK(h.events.size() == 4);
+
+    // A timer-owned pan is just as inert as a kernel-owned pan after entry.
+    Harness timer;
+    timer.key(KEY_DVD, 1);
+    timer.key(KEY_MUTE, 1, 10, 0x20);
+    timer.map.advance(460);
+    CHECK(timer.events.size() == 2);
+    timer.map.set_modal(true);
+    timer.map.advance(1000);
+    timer.map.set_modal(false);
+    timer.map.advance(2000);
+    timer.key(KEY_MUTE, 2, 2010, 0x20);
+    CHECK(timer.events.size() == 2);
+    timer.key(KEY_MUTE, 0, 2020, 0x20);
+    timer.key(KEY_MUTE, 1, 2030, 0x20);
+    timer.map.advance(2480);
+    CHECK(timer.events.size() == 4);
+}
+
+void modal_new_holds_and_modifier_tracking() {
+    Harness h;
+    h.map.set_modal(true);
+    h.key(KEY_LEFTSHIFT, 1, 0, 0x41);
+    h.key(KEY_CD, 1, 1, 0x43);
+    CHECK(h.map.modifiers() == VTERM_MOD_SHIFT);
+    CHECK(h.map.sym_active());
+    h.key(KEY_KPDOT, 1, 10, 0x25); // modal Sym+H must neither help nor type
+    h.key(KEY_CD, 0, 20, 0x43);
+    h.key(KEY_LEFTSHIFT, 0, 21, 0x41);
+    h.key(KEY_A, 1, 30, 0x20);
+    h.key(KEY_ENTER, 1, 40);
+    h.key(KEY_DVD, 1, 50, 0x42);
+    CHECK(h.map.fn_active());
+    h.key(KEY_PREVIOUSSONG, 1, 60, 0x11);
+    h.key(KEY_BRIGHTNESSUP, 1, 70, 0x17);
+    h.key(KEY_BRIGHTNESSDOWN, 1, 80, 0x16);
+    h.key(KEY_PLAYPAUSE, 1, 90, 0x10);
+    h.map.advance(1000);
+    CHECK(h.events.empty());
+    h.map.set_modal(false);
+    for (auto code : {KEY_KPDOT, KEY_A, KEY_ENTER, KEY_PREVIOUSSONG,
+                      KEY_BRIGHTNESSUP, KEY_BRIGHTNESSDOWN, KEY_PLAYPAUSE}) {
+        h.key(code, 1, 1010);
+        h.key(code, 2, 1020);
+    }
+    h.map.advance(5000);
+    CHECK(h.events.empty());
+    h.key(KEY_H, 0, 5001, 0x25);
+    h.key(KEY_A, 0, 5002, 0x20);
+    h.key(KEY_ENTER, 0, 5003);
+    h.key(KEY_W, 0, 5004, 0x11);
+    h.key(KEY_I, 0, 5005, 0x17);
+    h.key(KEY_U, 0, 5006, 0x16);
+    h.key(KEY_Q, 0, 5007, 0x10);
+    h.tap(KEY_I, 5010, 0x17);
+    h.tap(KEY_U, 5020, 0x16);
+    h.local(0, LocalAction::ZoomIn);
+    h.local(1, LocalAction::ZoomOut);
+    h.key(KEY_DVD, 0, 5030, 0x42);
+    h.tap(KEY_H, 5040, 0x25);
+    h.tap(KEY_ENTER, 5050);
+    h.text(2, "h");
+    h.special(3, VTERM_KEY_ENTER);
+    CHECK(h.events.size() == 4);
+
+    // Quarantine does not reset logical locks or disappear on resynchronizing.
+    h.map.set_modal(true);
+    h.map.synchronize({KEY_DVD, KEY_LEFTSHIFT});
+    CHECK(h.map.fn_active());
+    CHECK(h.map.modifiers() == VTERM_MOD_SHIFT);
+    h.tap(KEY_I, 6000, 0x17);
+    CHECK(h.events.size() == 4);
+}
+
+void modal_help_close_is_reentrant_and_one_shot() {
+    Harness h;
+    bool visible = false;
+    h.map.set_callback([&](const TerminalInputEvent& event) {
+        h.events.push_back(event);
+        if (event.kind == Kind::Local && event.action == LocalAction::ToggleHelp)
+            visible = !visible;
+        h.map.set_modal(visible); // exact synchronous application contract
+    });
+    h.key(KEY_DVD, 1, 0, 0x42);
+    h.key(KEY_H, 1, 10, 0x25);
+    CHECK(visible);
+    h.local(0, LocalAction::ToggleHelp);
+    h.key(KEY_H, 1, 11, 0x25);
+    h.key(KEY_H, 2, 500, 0x25);
+    h.key(KEY_DVD, 0, 510, 0x42);
+    h.key(KEY_H, 2, 520, 0x25);
+    h.key(KEY_H, 0, 530, 0x25);
+    h.key(KEY_H, 1, 540, 0x25); // ordinary H is captured by help
+    h.key(KEY_DVD, 1, 550, 0x42);
+    h.key(KEY_HELP, 1, 560); // translated, no-MSC Fn+H closes help
+    CHECK(!visible);
+    h.local(1, LocalAction::ToggleHelp);
+    h.key(KEY_HELP, 1, 561);
+    h.key(KEY_HELP, 2, 1000);
+    h.key(KEY_H, 2, 1010, 0x25); // prior modal H must not reactivate
+    h.key(KEY_DVD, 0, 1020, 0x42);
+    h.key(KEY_HELP, 2, 1030);
+    h.map.advance(5000);
+    CHECK(h.events.size() == 2);
+    h.key(KEY_HELP, 0, 5001);
+    h.key(KEY_H, 0, 5002, 0x25);
+    h.tap(KEY_H, 5010, 0x25);
+    h.text(2, "h");
+    CHECK(h.events.size() == 3);
+}
+
+void modal_plain_escape_closes_but_keeps_hold() {
+    for (bool cardputer : {false, true}) {
+        Harness h(cardputer);
+        bool visible = true;
+        h.map.set_modal(visible);
+        h.map.set_callback([&](const TerminalInputEvent& event) {
+            h.events.push_back(event);
+            if (event.kind == Kind::Key && event.key == VTERM_KEY_ESCAPE)
+                visible = false;
+            h.map.set_modal(visible);
+        });
+        h.key(KEY_ESC, 1, 10, 0x40);
+        CHECK(!visible);
+        h.special(0, VTERM_KEY_ESCAPE); // VM consumes this close, not the PTY
+        h.key(KEY_ESC, 1, 11, 0x40);
+        h.key(KEY_ESC, 2, 500, 0x40);
+        h.map.advance(1009);
+        CHECK(h.events.size() == 1);
+        h.map.advance(1010);
+        h.hold(1, 1000);
+        h.map.set_modal(true);
+        h.map.set_modal(false); // setting the gate must not cancel progress
+        CHECK(h.events.size() == 2);
+        h.map.advance(3009);
+        h.hold(2, 2999);
+        h.map.advance(3010);
+        h.hold(3, 3000);
+        h.local(4, LocalAction::Quit);
+        h.key(KEY_ESC, 2, 4000, 0x40);
+        h.map.advance(5000);
+        CHECK(h.events.size() == 5);
+        h.key(KEY_ESC, 0, 5001, 0x40);
+        h.hold(5, 0);
+        h.tap(KEY_ESC, 5010, 0x40);
+        h.special(6, VTERM_KEY_ESCAPE); // a new post-close tap is ordinary
+        CHECK(h.events.size() == 7);
+    }
+}
+
+void modal_escape_quit_and_repeat_ownership() {
+    Harness h;
+    h.map.set_modal(true);
+    h.key(KEY_DVD, 1, 0, 0x42);
+    h.key(KEY_ESC, 1, 10, 0x40);
+    h.key(KEY_ESC, 1, 11, 0x40);
+    h.key(KEY_ESC, 2, 500, 0x40);
+    h.map.advance(5000);
+    CHECK(h.events.size() == 1);
+    h.local(0, LocalAction::Quit);
+    h.key(KEY_ESC, 0, 5001, 0x40);
+    h.key(KEY_DVD, 0, 5002, 0x42);
+    h.key(KEY_LEFTCTRL, 1, 5010);
+    h.key(KEY_ESC, 1, 5020, 0x40); // modified Esc is not a help close
+    h.map.advance(9000);
+    CHECK(h.events.size() == 1);
+    h.map.set_modal(false);
+    h.key(KEY_LEFTCTRL, 0, 9010);
+    h.key(KEY_ESC, 2, 9020, 0x40);
+    h.map.advance(13000);
+    CHECK(h.events.size() == 1);
+    h.key(KEY_ESC, 0, 13001, 0x40);
+
+    Harness hold;
+    hold.map.set_modal(true);
+    hold.key(KEY_ESC, 1, 0);
+    hold.map.advance(1000);
+    hold.special(0, VTERM_KEY_ESCAPE);
+    hold.hold(1, 1000);
+    hold.map.advance(3000); // QuitHold and Quit bypass a still-open gate
+    hold.hold(2, 3000);
+    hold.local(3, LocalAction::Quit);
+    hold.key(KEY_ESC, 0, 3001);
+    hold.hold(4, 0);
+
+    Harness cancelled;
+    cancelled.map.set_modal(true);
+    cancelled.key(KEY_ESC, 1, 0);
+    cancelled.map.set_modal(false);
+    cancelled.key(KEY_LEFTSHIFT, 1, 10); // existing cancellation behavior stays
+    cancelled.key(KEY_LEFTSHIFT, 0, 20);
+    cancelled.key(KEY_ESC, 2, 500);
+    cancelled.map.advance(5000);
+    CHECK(cancelled.events.size() == 1); // never leak Esc after timer cancellation
+}
+
 void evdev_failure_and_cleanup_without_devices() {
     TerminalEvdevInput input;
     CHECK(!input.active());
@@ -892,6 +1161,8 @@ void evdev_failure_and_cleanup_without_devices() {
     input.close();
     input.close();
     input.poll();
+    input.set_modal(true);
+    input.set_modal(false); // public gate is safe before open / after failure
 }
 
 } // namespace
@@ -900,7 +1171,7 @@ int main() {
     const std::pair<const char*, std::function<void()>> tests[] = {
         {"safe defaults", defaults},
         {"all Fn raw/media/scan actions", all_fn_actions},
-        {"Q/zoom/quit one shot", q_zoom_quit_are_one_shot},
+        {"Q/zoom/help/quit one shot", q_zoom_quit_are_one_shot},
         {"media and USB isolation", media_without_fn_and_usb_safety},
         {"release capture", release_capture_no_leaks},
         {"terminal route capture", terminal_capture_if_fn_changes_mid_hold},
@@ -931,6 +1202,12 @@ int main() {
         {"Esc clear/profile cancellation", escape_hold_clear_and_profile_cancel},
         {"Esc monotonic/overflow safety", escape_hold_monotonic_and_overflow_safe},
         {"Esc callback cancellation and shared timer", escape_hold_callback_cancellation_no_stale_quit},
+        {"help physical capture and unchanged Sym+H", help_physical_capture_and_sym_unchanged},
+        {"modal preexisting hold quarantine", modal_quarantines_preexisting_holds},
+        {"modal new holds and logical modifiers", modal_new_holds_and_modifier_tracking},
+        {"modal reentrant Fn+H edge ownership", modal_help_close_is_reentrant_and_one_shot},
+        {"modal Esc close preserves long hold", modal_plain_escape_closes_but_keeps_hold},
+        {"modal Esc/Fn+Esc/hold and repeat ownership", modal_escape_quit_and_repeat_ownership},
         {"evdev failure cleanup", evdev_failure_and_cleanup_without_devices}
     };
     int passed = 0;

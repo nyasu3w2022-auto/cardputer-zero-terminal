@@ -9,7 +9,8 @@
 namespace terminal {
 
 enum class LocalAction {
-    ToggleFollow, PanUp, PanLeft, PanDown, PanRight, ZoomIn, ZoomOut, Quit
+    ToggleFollow, PanUp, PanLeft, PanDown, PanRight, ZoomIn, ZoomOut, Quit,
+    ToggleHelp
 };
 
 struct TerminalInputEvent {
@@ -41,6 +42,9 @@ public:
     bool open(const std::string& device, InputCallback callback,
               std::string& error, bool grab = true);
     void poll();
+    // Call synchronously after the VM handles an event that may change help.
+    // Captured normal keys stay suppressed until released; Esc hold survives.
+    void set_modal(bool modal);
     void close();
     bool active() const;
     std::string device_name() const;

@@ -53,7 +53,7 @@ def xd(*values):
 
 
 class Run:
-    def __init__(self, name, command=None):
+    def __init__(self, name, command=None, options=()):
         self.name = name
         self.state = output / (name + '.json')
         self.capture = output / (name + '.png')
@@ -61,6 +61,7 @@ class Run:
         self.log = open(output / (name + '.log'), 'w')
         argv = [binary, '--capture', str(self.capture),
                 '--state-file', str(self.state), '--quit-after', '8000']
+        argv += list(options)
         argv += ['--demo'] if command is None else ['--', *command]
         self.process = subprocess.Popen(argv, stdout=self.log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 6
@@ -215,6 +216,7 @@ def zoom_preserves_manual():
     run.fn('i')
     run.fn('u')
     run.fn('u')
+    run.fn('i')  # overview -> compact restores the saved MAN origin
     state = run.end()
     assert (state['columns'], state['rows'], state['x'], state['y'], state['follow']) == (53, 16, 2, 8, False), state
     check_status_colors(run, state, (53, 16), False)
@@ -520,6 +522,121 @@ def escape_fn_immediate():
     assert state['quit_hold_elapsed_ms'] == 0, state
 
 
+def overview_saturation():
+    run = Run('overview-saturation')
+    for key in ['u', 'u', 'u', 'w', 'a', 's', 'd']:
+        run.fn(key)
+    state = run.end()
+    assert (state['columns'], state['rows'], state['x'], state['y'], state['follow']) == (80, 25, 0, 0, True), state
+
+
+def zoom_hold_one_step():
+    run = Run('zoom-hold-one-step', options=['--large'])
+    edge('Alt_R', True)
+    edge('u', True)
+    time.sleep(1.15)
+    edge('u', False)
+    edge('Alt_R', False)
+    state = run.end()
+    assert (state['columns'], state['rows']) == (53, 16), state
+
+
+def help_all_sizes():
+    images = []
+    for name, options in [('compact', []), ('large', ['--large']), ('overview', ['--overview'])]:
+        run = Run('help-' + name, options=options)
+        run.fn('h')
+        state = run.end()
+        assert state['help_visible'] is True, state
+        with Image.open(run.capture) as im:
+            images.append(im.tobytes())
+    assert images[0] == images[1] == images[2], 'Help must use the same readable font in all modes'
+
+
+def help_hold_one_toggle():
+    run = Run('help-hold-one-toggle')
+    edge('Alt_R', True)
+    edge('h', True)
+    time.sleep(1.15)
+    edge('h', False)
+    edge('Alt_R', False)
+    assert run.end()['help_visible'] is True
+
+
+def help_modal_pty():
+    result = output / 'help-modal-pty.bin'
+    result.unlink(missing_ok=True)
+    script = ('import os,tty,select; tty.setraw(0); '
+              f'f=open({str(result)!r},"wb",buffering=0)\n'
+              'while True:\n'
+              ' if select.select([0],[],[],0.02)[0]: f.write(os.read(0,64))\n')
+    run = Run('help-modal-pty', ['python3', '-c', script])
+    run.key('a')
+    run.fn('h')
+    for key in ['b', 'Return', 'ctrl+c']:
+        run.key(key)
+    for key in ['i', 'u', 'q', 'd', 'f']:
+        run.fn(key)
+    run.key('Escape')
+    run.key('c')
+    run.fn('h')
+    edge('b', True)
+    time.sleep(0.65)
+    run.fn('h')
+    time.sleep(0.65)
+    edge('b', False)
+    run.key('b')
+    state = run.end()
+    assert result.read_bytes() == b'acb', result.read_bytes()
+    assert (state['columns'], state['rows'], state['follow'], state['help_visible']) == (53, 16, True, False), state
+
+
+def help_output_continues():
+    script = ('import os,time; os.write(1,b"\\x1b[2J\\x1b[HBEFORE"); time.sleep(1.2); '
+              'os.write(1,b"\\x1b[2J\\x1b[HAFTER"); time.sleep(5)')
+    run = Run('help-live-output', ['python3', '-c', script])
+    run.fn('h')
+    time.sleep(1.4)
+    run.fn('h')
+    state = run.end()
+    assert state['help_visible'] is False and state['cursor_col'] == 5, state
+
+
+def help_esc_hold_quit():
+    run = Run('help-esc-three-second', options=['--overview'])
+    run.fn('h')
+    start = time.monotonic()
+    edge('Escape', True)
+    try:
+        run.process.wait(timeout=4.5)
+        state = run.end(quit=False)
+    finally:
+        edge('Escape', False)
+    assert 2.8 <= time.monotonic() - start < 4.5
+    assert state['help_visible'] is False and state['quit_hold_elapsed_ms'] == 3000, state
+    assert (state['columns'], state['rows']) == (80, 25), state
+
+
+def help_esc_release_cancel():
+    run = Run('help-esc-release-cancel')
+    run.fn('h')
+    edge('Escape', True)
+    time.sleep(1.25)
+    edge('Escape', False)
+    time.sleep(2.0)
+    assert run.process.poll() is None
+    state = run.end()
+    assert state['help_visible'] is False and state['quit_hold_elapsed_ms'] == 0, state
+
+
+def help_virtual_keyboard():
+    run = Run('help-virtual-keyboard')
+    run.click(33, 365)
+    run.click(375, 316, hold=0.75)
+    state = run.end()
+    assert state['help_visible'] is True, state
+
+
 def escape_virtual_hold():
     run = Run('escape-virtual-hold')
     xd('mousemove', '--window', run.window, 40, 165)
@@ -563,6 +680,15 @@ for name, function in [('default', default), ('compact exact 53x16 geometry', co
                        ('Esc release and rearm requires fresh three seconds', escape_rearm),
                        ('Esc modifier during hold cancels countdown', escape_modifier_cancel),
                        ('Fn+Esc remains immediate', escape_fn_immediate),
+                       ('overview size saturates and pan is inert', overview_saturation),
+                       ('zoom hold changes only one step', zoom_hold_one_step),
+                       ('help readable in all three sizes and FnEsc works', help_all_sizes),
+                       ('help ignores physical key repeat', help_hold_one_toggle),
+                       ('help modal PTY isolation and held key ownership', help_modal_pty),
+                       ('help keeps receiving live PTY output', help_output_continues),
+                       ('help Esc close continues into three-second quit in overview', help_esc_hold_quit),
+                       ('help Esc close release cancels countdown', help_esc_release_cancel),
+                       ('help virtual keypad ignores repeat', help_virtual_keyboard),
                        ('virtual Esc three-second hold quits', escape_virtual_hold)]:
     if not args.only or args.only in name:
         check(name, function)

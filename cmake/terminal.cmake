@@ -17,6 +17,13 @@ if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(test_terminal_core PRIVATE vterm_vendor)
     add_test(NAME terminal_core COMMAND test_terminal_core)
 
+    add_executable(test_terminal_viewmodel tests/test_terminal_viewmodel.cpp
+        src/viewmodel/terminal_viewmodel.cpp src/model/terminal_model.cpp src/model/terminal_viewport.cpp
+        src/platform/pty_session.cpp)
+    target_include_directories(test_terminal_viewmodel PRIVATE src src/platform src/model src/viewmodel)
+    target_link_libraries(test_terminal_viewmodel PRIVATE vterm_vendor util)
+    add_test(NAME terminal_viewmodel COMMAND test_terminal_viewmodel)
+
     add_executable(test_pty tests/test_pty.cpp src/platform/pty_session.cpp)
     target_include_directories(test_pty PRIVATE src/platform src third_party/libvterm/include)
     target_link_libraries(test_pty PRIVATE util)

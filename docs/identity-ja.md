@@ -1,3 +1,31 @@
+# 1.1~preview1 — 開発版の識別名・版数
+
+現在の開発版は`1.1~preview1`、現行正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**、ランチャー名・パスと手動削除方針は変更しません。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新規GitHub Release・ストア更新は今回の対象外です。
+
+```text
+表示名:                  ZRTerm
+実行ファイル:            /usr/bin/zrterm
+アセット:                /usr/share/zrterm/
+ドキュメント:            /usr/share/doc/zrterm/
+ランチャーエントリ:      /usr/share/APPLaunch/applications/zrterm.desktop
+ランチャーの実画像:      /usr/share/APPLaunch/share/images/zrterm.png
+CMake PROJECT_VERSION:   1.1
+APP_RELEASE_VERSION:     1.1~preview1（既定値）
+開発版メタデータ version: 1.1~preview1
+APP_DEBIAN_REVISION:      空文字
+DEB:                     zrterm_1.1~preview1_arm64.deb
+Debianの版数:            1.1~preview1
+CLI／画面内ヘルプの版表示: ZRTerm 1.1~preview1
+```
+
+CMakeの数値版と配布用文字列を分け、ビルド表示・パッケージには`APP_RELEASE_VERSION`を使います。Debianでは`~`により`1.1~preview1`は正式`1.1`より前に並びます。既存CMakeキャッシュでも`'-DAPP_RELEASE_VERSION=1.1~preview1' -DAPP_DEBIAN_REVISION=`を明示する[ビルド例](../README.md#arm64パッケージと導入)を使います。試用DEBは[`dist/zrterm_1.1~preview1_arm64.deb`](../dist/zrterm_1.1~preview1_arm64.deb)です。
+
+Fn+Hの画面内ヘルプ、Overview 80×25、Fn+I/Uの段階的な拡大縮小を追加します。ヘルプは全モードで同梱8×13 BDFの英語ラベルを使い、システム日本語フォントに依存しません。毎回の標準起動は53×16、PTYは80×25固定です。`--overview`／`--show-help`は明示起動・試験用で、`--large`も維持します。操作仕様と実機受け入れは[preview1手順](help-overview-preview1-ja.md)を参照してください。**このpreviewの実機確認は未実施**です。実測テスト件数・容量・SHAは今回の記録を使用し、下記1.0の値を流用しません。
+
+v1.0タグ（参照コミット`13576200e1c57b65e41434e1d632d4c146a03292`）、正式1.0のDEB・対応ソース・Release、提出PR #1094は変更しません。1.0の実機確認報告はそのまま保持します。**以下は1.0以前の履歴で、PR状態・CI等も2026-11-29時点の記録です。今回、PRの現在のライブ状態は再照会していません。** 当時の本文とハッシュは書き換えません。
+
+---
+
 # 1.0 — ZRTermの識別名と手動削除方針
 
 現行正式版は`1.0`です。採用済みpreview2から機能は変更せず、版番号・配布文書・通知を整え、対応ソースをcommit／pushして[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)へ検証済み配布物を登録しました。v1.0 Releaseとリポジトリは公開中です。旧Releaseの23添付資産は公開対象から除外し、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。正式DEB `zrterm_1.0_arm64.deb`の1.0実機確認はユーザーから完了・問題なしとの報告を受領済みです。詳細は[1.0実機確認記録](device-confirmation-v1.0-ja.md)を参照してください。2026-11-29、正式ストア提出[PR #1094](https://github.com/CardputerZero/packages/pull/1094)を作成済みで、open・未mergeです。公式CIは成功し、運営の実機動画・内容確認と手動merge待ちです。配布ソースはv1.0タグと全195ファイルが一致し、mainの後続文書整理によってDEBやアーカイブを再生成していません。

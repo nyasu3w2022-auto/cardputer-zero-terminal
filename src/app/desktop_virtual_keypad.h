@@ -32,6 +32,7 @@ public:
     void emit_key_state(uint32_t key, bool pressed);
     void render(SDL_Renderer* renderer) const;
     void set_terminal_input_callback(terminal::InputCallback callback);
+    void set_terminal_modal(bool modal);
 
 private:
     friend class DesktopSimulatorFrame;
@@ -72,6 +73,7 @@ private:
     uint32_t pointer_repeat_at_{0};
     bool pointer_terminal_dispatched_{false};
     bool pointer_repeat_active_{false};
+    bool terminal_modal_{false};
 };
 
 } // namespace app

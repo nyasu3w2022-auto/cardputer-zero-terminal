@@ -163,7 +163,7 @@ class PackageIdentity(unittest.TestCase):
                     with self.subTest(asset=str(target.relative_to(self.payload))):
                         self.require_regular_file(target)
                         self.assertEqual(target.read_bytes(), source.read_bytes())
-        for font in ("6x10.bdf", "8x13.bdf", "LICENSE.txt"):
+        for font in ("4x6.bdf", "6x10.bdf", "8x13.bdf", "LICENSE.txt"):
             self.require_regular_file(self.data / "fonts" / font)
 
     def test_09_documentation_layout(self):
@@ -172,10 +172,14 @@ class PackageIdentity(unittest.TestCase):
                          "lvgl-license.txt", "phosphor-historical-license.txt",
                          "third-party-assets-license.txt", "third_party/README.md",
                          "docs/release-notes-ja.md", "docs/identity-ja.md",
+                         "docs/help-overview-preview1-ja.md",
+                         "screenshot/terminal-help.png", "screenshot/terminal-80x25.png",
                          "docs/historical-font-notice-ja.md", identity_log):
             with self.subTest(document=filename):
                 self.require_regular_file(self.documents / filename)
         for filename in ("README.md", "docs/release-notes-ja.md", "docs/identity-ja.md",
+                         "docs/help-overview-preview1-ja.md",
+                         "screenshot/terminal-help.png", "screenshot/terminal-80x25.png",
                          identity_log):
             with self.subTest(document_content=filename):
                 self.assertEqual((self.documents / filename).read_bytes(),

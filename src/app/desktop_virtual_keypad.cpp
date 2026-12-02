@@ -567,6 +567,13 @@ void DesktopVirtualKeypad::set_terminal_input_callback(terminal::InputCallback c
     clear_one_shot_modifiers();
 }
 
+void DesktopVirtualKeypad::set_terminal_modal(bool modal) {
+    terminal_modal_ = modal;
+    // Do not re-enable this pointer hold when help closes, and do not cancel
+    // pointer_escape_hold_: plain Esc closes help on down and still times out.
+    if (modal) pointer_repeat_active_ = false;
+}
+
 VTermModifier DesktopVirtualKeypad::terminal_modifiers() const {
     int modifiers = physical_modifiers_;
     if (mode_ == Mode::Shift) modifiers |= VTERM_MOD_SHIFT;
@@ -610,6 +617,7 @@ bool DesktopVirtualKeypad::make_fn_event(uint32_t key, VTermModifier modifiers,
         case SDLK_d: event.action = LocalAction::PanRight; return true;
         case SDLK_i: event.action = LocalAction::ZoomIn; return true;
         case SDLK_u: event.action = LocalAction::ZoomOut; return true;
+        case SDLK_h: event.action = LocalAction::ToggleHelp; return true;
         case SDLK_ESCAPE: event.action = LocalAction::Quit; return true;
         default: break;
     }
@@ -667,9 +675,14 @@ void DesktopVirtualKeypad::emit_terminal_key(uint8_t key_index) {
             default: return;
         }
     }
-    if (key.kind == KeyKind::Escape && pressed_key_ == kEscapeKeyIndex &&
+    const bool plain_escape = key.kind == KeyKind::Escape && pressed_key_ == kEscapeKeyIndex &&
         event.kind == terminal::TerminalInputEvent::Kind::Key &&
-        event.modifiers == VTERM_MOD_NONE && !fn_active_ && !physical_fn_active_ && mode_ == Mode::Base) {
+        event.modifiers == VTERM_MOD_NONE && !fn_active_ && !physical_fn_active_ && mode_ == Mode::Base;
+    if (terminal_modal_ && !plain_escape &&
+        !(event.kind == terminal::TerminalInputEvent::Kind::Local &&
+          (event.action == terminal::LocalAction::ToggleHelp || event.action == terminal::LocalAction::Quit)))
+        return;
+    if (plain_escape) {
         pointer_escape_hold_.arm(terminal::EscapeHold::clock_ms());
     }
     if (event.kind == terminal::TerminalInputEvent::Kind::Local &&
@@ -685,7 +698,7 @@ void DesktopVirtualKeypad::emit_terminal_key(uint8_t key_index) {
 void DesktopVirtualKeypad::poll_terminal_repeat() {
     if (!terminal_input_callback_) return;
     pointer_escape_hold_.advance(terminal::EscapeHold::clock_ms(), terminal_input_callback_);
-    if (!terminal_input_callback_ || !pointer_repeat_active_) return;
+    if (!terminal_input_callback_ || terminal_modal_ || !pointer_repeat_active_) return;
     const auto now = SDL_GetTicks();
     if (static_cast<int32_t>(now - pointer_repeat_at_) >= 0) {
         pointer_repeat_at_ = now + 60;

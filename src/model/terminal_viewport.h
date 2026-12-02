@@ -2,7 +2,7 @@
 
 namespace terminal {
 
-enum class ViewportMode { Compact53x16, Large40x12 };
+enum class ViewportMode { Compact53x16, Large40x12, Overview80x25 };
 
 // Pure viewport policy. No PTY, terminal, drawing, timer or input side effects.
 class Viewport {
@@ -20,6 +20,9 @@ public:
     // Neither mode changes nor toggles infer a cursor. The caller follows the
     // final cursor once per drawing cycle, and after a local toggle/zoom.
     void set_mode(ViewportMode mode);
+    // Saturating steps: Overview80x25 < Compact53x16 < Large40x12.
+    void zoom_in();
+    void zoom_out();
     void pan(int dx, int dy);
     void follow_cursor(int col, int row, bool visible = true);
 
@@ -27,6 +30,9 @@ private:
     void clamp();
     int x_ = 0;
     int y_ = 0;
+    // Overview has no movable origin; retain the previous one for MAN return.
+    int saved_x_ = 0;
+    int saved_y_ = 0;
     bool following_ = true;
     ViewportMode mode_ = ViewportMode::Compact53x16;
 };

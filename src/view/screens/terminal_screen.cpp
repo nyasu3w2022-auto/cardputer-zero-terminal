@@ -4,6 +4,7 @@
 #include "src/misc/cache/instance/lv_image_cache.h"
 #include <cstdio>
 #include <png.h>
+#include <filesystem>
 
 namespace terminal {
 namespace {
@@ -44,8 +45,12 @@ TerminalScreen::~TerminalScreen() {
     lv_image_cache_drop(&descriptor_);
 }
 
-bool TerminalScreen::load_fonts(const std::string& compact, const std::string& large, std::string& error) {
-    return compact_font_.load(compact, 6, 10, error) && large_font_.load(large, 8, 13, error);
+bool TerminalScreen::load_fonts(const std::string& compact, const std::string& large, std::string& error,
+                                const std::string& overview) {
+    const auto overview_path = overview.empty() ?
+        (std::filesystem::path(compact).parent_path()/"4x6.bdf").string() : overview;
+    return compact_font_.load(compact, 6, 10, error) && large_font_.load(large, 8, 13, error) &&
+        overview_font_.load(overview_path, 4, 6, error);
 }
 
 bool TerminalScreen::load_system_font(const std::string& path, std::string& error) {
@@ -130,10 +135,41 @@ void TerminalScreen::draw_quit_hold_overlay(uint32_t elapsed_ms) {
     centered_text("Release ESC to cancel",108,foreground);
 }
 
+void TerminalScreen::draw_help(const std::string& version) {
+    // Local UI only: never feed an ANSI help page into the child's terminal.
+    // Always use readable 8x13 BDF glyphs, even over the 4x6 overview.
+    constexpr uint32_t background = 0xff101820U, foreground = 0xffddddddU;
+    constexpr uint32_t accent = 0xff87d2ffU;
+    fill(0,0,kWidth,kHeight,background);
+    const std::vector<std::string> lines{
+        "ZRTerm " + version,
+        "Fn+W/A/S/D  Pan; enter MAN",
+        "Fn+Q        AUTO / MAN",
+        "Fn+I        Larger text",
+        "Fn+U        Smaller text",
+        "80x25 / 53x16 / 40x12",
+        "Fn+F/Z/X/C  Terminal arrows",
+        "Esc         Hold 3s to exit",
+        "Bar at 1s; release cancels exit",
+        "Fn+Esc      Exit immediately",
+        "Fn+H / Esc  Close help"
+    };
+    for (size_t row = 0; row < lines.size(); ++row) {
+        const int y = 7 + static_cast<int>(row)*14;
+        const auto color = row == 0 || row == lines.size()-1 ? accent : foreground;
+        for (size_t col = 0; col < std::min<size_t>(38,lines[row].size()); ++col)
+            draw_glyph(large_font_,large_font_.glyph(static_cast<uint8_t>(lines[row][col])),
+                       8+static_cast<int>(col)*8,y,8,312,y,y+13,color,false);
+    }
+}
+
 void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport, bool blink_on,
-                            const std::string& warning, uint32_t quit_hold_elapsed_ms) {
+                            const std::string& warning, uint32_t quit_hold_elapsed_ms,
+                            bool help_visible, const std::string& version) {
     std::fill(pixels_.begin(), pixels_.end(), 0xff000000U);
-    const auto& font = viewport.mode() == ViewportMode::Compact53x16 ? compact_font_ : large_font_;
+    const bool overview = viewport.mode() == ViewportMode::Overview80x25;
+    const auto& font = overview ? overview_font_ :
+        (viewport.mode() == ViewportMode::Compact53x16 ? compact_font_ : large_font_);
     const int cw = viewport.cell_width(), ch = viewport.cell_height();
     const int left = (kWidth - viewport.columns()*cw)/2;
     const int right = left + viewport.columns()*cw;
@@ -215,16 +251,20 @@ void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport
         text += position;
     }
     if (!warning.empty()) text += " " + warning;
-    text.resize(std::min(text.size(), static_cast<size_t>(viewport.columns())));
-    const int sy = kHeight-ch;
+    // Overview text is deliberately tiny; its status remains readable at 6x10.
+    const auto& status_font = overview ? compact_font_ : font;
+    const int status_cw = overview ? 6 : cw, status_ch = overview ? 10 : ch;
+    text.resize(std::min(text.size(), static_cast<size_t>((right-left)/status_cw)));
+    const int sy = kHeight-status_ch;
     // Color the UI status band only; never change the child's ANSI palette.
     // Keep the mode-specific background even when warning text takes priority.
     const uint32_t status_bg = viewport.following() ? 0xff141920U : 0xff2a1d0cU;
     const uint32_t status_fg = viewport.following() ? 0xff87d2ffU : 0xffffbc70U;
-    fill(left,sy,right-left,ch,status_bg);
+    fill(left,sy,right-left,status_ch,status_bg);
     for (size_t i=0; i<text.size(); ++i)
-        draw_glyph(font,font.glyph(static_cast<uint8_t>(text[i])),left+static_cast<int>(i)*cw,sy,left,right,sy,kHeight,
+        draw_glyph(status_font,status_font.glyph(static_cast<uint8_t>(text[i])),left+static_cast<int>(i)*status_cw,sy,left,right,sy,kHeight,
                    warning.empty()?status_fg:0xffffbc70U,false);
+    if (help_visible) draw_help(version);
     draw_quit_hold_overlay(quit_hold_elapsed_ms);
     lv_image_cache_drop(&descriptor_);
     lv_obj_invalidate(image_);

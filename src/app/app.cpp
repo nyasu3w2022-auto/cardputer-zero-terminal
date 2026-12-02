@@ -37,7 +37,7 @@
 #define APP_KEY_INPUT_DEVICE ""
 #endif
 #ifndef APP_VERSION
-#define APP_VERSION "1.0"
+#define APP_VERSION "1.1~preview1"
 #endif
 
 namespace app {
@@ -46,6 +46,7 @@ volatile std::sig_atomic_t stop_requested = 0;
 void stop_signal(int) { stop_requested = 1; }
 struct Options {
     bool demo = false, large = false, grab = true, help = false;
+    bool overview = false, show_help = false;
     bool japanese_demo = false, no_system_font = false;
     int duration_ms = 0;
     std::string input = APP_KEY_INPUT_DEVICE;
@@ -60,6 +61,8 @@ void help() {
         "  --input PATH       Explicit evdev keyboard (auto-detect by default)\n"
         "  --no-grab          Do not exclusively grab keyboard (media keys may leak)\n"
         "  --large            Start in 40x12 mode (default: 53x16)\n"
+        "  --overview         Start in full 80x25 overview (tiny text)\n"
+        "  --show-help        Start with the on-screen help open\n"
         "  --fb PATH          Framebuffer device in fbdev builds\n"
         "  --drm PATH         DRM device in DRM builds\n"
         "  --demo             Deterministic ANSI demonstration, without a child shell\n"
@@ -70,10 +73,13 @@ void help() {
         "  --quit-after MS    Exit after duration (testing)\n"
         "  --state-file FILE  Save final viewport/cursor state as JSON (testing)\n"
         "  --help             Show help without opening display/input\n"
-        "Device: Fn+Q follow; Fn+W/A/S/D pan; Fn+I/U large/compact; Fn+Esc exit.\n"
+        "Device: Fn+H help; Fn+Q follow; Fn+W/A/S/D pan; Fn+I/U larger/smaller.\n"
+        "Sizes: 80x25 <-> 53x16 <-> 40x12 (stops at each end; no repeat).\n"
         "Desktop: hold Right Alt as Fn, or use the clickable virtual keyboard.\n"
         "Short ESC goes to the child; hold unmodified ESC for 3 seconds to exit.\n"
         "After 1 second: exit countdown overlay. Release ESC to cancel.\n"
+        "In help, Fn+H or short ESC closes help without sending a child key.\n"
+        "Fn+Esc exits immediately, including while help is open.\n"
         "Ctrl+C and Fn+F/Z/X/C go to the child terminal.\n";
 }
 bool parse(int argc, char** argv, Options& result, std::string& error) {
@@ -86,7 +92,9 @@ bool parse(int argc, char** argv, Options& result, std::string& error) {
         if (arg == "--help" || arg == "-h") result.help = true;
         else if (arg == "--demo") result.demo = true;
         else if (arg == "--japanese-demo") { result.demo = true; result.japanese_demo = true; }
-        else if (arg == "--large") result.large = true;
+        else if (arg == "--large") { result.large = true; result.overview = false; }
+        else if (arg == "--overview") { result.overview = true; result.large = false; }
+        else if (arg == "--show-help") result.show_help = true;
         else if (arg == "--no-grab") result.grab = false;
         else if (arg == "--no-system-font") result.no_system_font = true;
         else if (arg == "--input" || arg == "--fb" || arg == "--drm" || arg == "--capture" || arg == "--state-file" || arg == "--quit-after" || arg == "--system-font") {
@@ -121,9 +129,9 @@ std::string demo_screen() {
         "    printf(\"Hello, %s!\\n\", name);", "    return 0;", "}", "",
         "\x1b[32mFn+Q\x1b[0m toggles cursor following (AUTO / MAN).",
         "\x1b[32mFn+W/A/S/D\x1b[0m pans locally. The child cursor does not move.",
-        "\x1b[32mFn+I/U\x1b[0m selects 40x12 / 53x16. PTY stays 80x25.",
+        "\x1b[32mFn+I/U\x1b[0m zooms: 80x25 <-> 53x16 <-> 40x12. PTY stays 80x25.",
         "\x1b[32mFn+F/Z/X/C\x1b[0m sends ordinary arrows to the child.",
-        "\x1b[32mFn+Esc\x1b[0m exits; hold ESC 3s to exit (release cancels).", "",
+        "\x1b[32mFn+H\x1b[0m help; Fn+Esc exits; hold ESC 3s (release cancels).", "",
         "The right side of this 80-column line is outside the initial viewport. 0123456789",
         "user@cardputerzero:~$ ", "", ""
     };
@@ -144,7 +152,7 @@ std::string japanese_demo_screen() {
         "\x1b[1mBold: 漢字 が ぱ\x1b[0m",
         "\x1b[4mUnderline: 日本語\x1b[0m",
         "Detail: 鬱 龍 鷹 齋 、。！？",
-        "Fn+I/U: large/compact",
+        "Fn+I/U: zoom; Fn+H: help",
         "Fn+Esc: exit"
     };
     for (size_t r=0; r<rows.size(); ++r)
@@ -185,6 +193,7 @@ int Application::run(int argc, char** argv) {
     terminal::TerminalModel model;
     terminal::Viewport viewport;
     if (options.large) viewport.set_mode(terminal::ViewportMode::Large40x12);
+    if (options.overview) viewport.set_mode(terminal::ViewportMode::Overview80x25);
     terminal::TerminalViewModel view_model(model,viewport);
     terminal::PtySession pty;
     terminal::TerminalEvdevInput input;
@@ -193,6 +202,11 @@ int Application::run(int argc, char** argv) {
     bool fatal_error = false;
     const auto callback = [&](const terminal::TerminalInputEvent& event) {
         if (view_model.handle(event)) running = false;
+#if USE_DESKTOP
+        frame.set_terminal_modal(view_model.help_visible());
+#else
+        input.set_modal(view_model.help_visible());
+#endif
     };
 #if USE_DESKTOP
     frame.set_terminal_input_callback(callback);
@@ -204,9 +218,16 @@ int Application::run(int argc, char** argv) {
     }
     if (!options.grab) warning = "NO GRAB";
 #endif
+    if (options.show_help) {
+        terminal::TerminalInputEvent help_event;
+        help_event.kind = terminal::TerminalInputEvent::Kind::Local;
+        help_event.action = terminal::LocalAction::ToggleHelp;
+        callback(help_event);
+    }
     terminal::TerminalScreen screen;
     const auto compact = assets.resolve("fonts/6x10.bdf"), large = assets.resolve("fonts/8x13.bdf");
-    if (!screen.load_fonts(compact.string(),large.string(),error)) { std::cerr << error << '\n'; return 1; }
+    const auto overview = assets.resolve("fonts/4x6.bdf");
+    if (!screen.load_fonts(compact.string(),large.string(),error,overview.string())) { std::cerr << error << '\n'; return 1; }
     if (options.no_system_font) screen.disable_system_font();
     else if (!screen.load_system_font(options.system_font,error)) {
         std::cerr << "System font fallback unavailable: " << error << '\n';
@@ -248,7 +269,8 @@ int Application::run(int argc, char** argv) {
         if (now >= next_frame || !running) {
             model.flush_damage(); view_model.update_follow();
             const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now-start).count();
-            screen.render(model,viewport,(elapsed/500)%2 == 0,warning,view_model.quit_hold_elapsed_ms());
+            screen.render(model,viewport,(elapsed/500)%2 == 0,warning,view_model.quit_hold_elapsed_ms(),
+                          view_model.help_visible(),APP_VERSION);
             next_frame = now + std::chrono::milliseconds(33);
         }
         lv_timer_handler();
@@ -256,7 +278,7 @@ int Application::run(int argc, char** argv) {
         lv_delay_ms(5);
     }
     model.flush_damage(); view_model.update_follow();
-    screen.render(model,viewport,true,warning,view_model.quit_hold_elapsed_ms());
+    screen.render(model,viewport,true,warning,view_model.quit_hold_elapsed_ms(),view_model.help_visible(),APP_VERSION);
     int result = fatal_error ? 1 : 0;
     if (!options.capture.empty() && !screen.save_png(options.capture,error)) { std::cerr << error << '\n'; result = 1; }
     if (!options.state_file.empty()) {
@@ -266,6 +288,7 @@ int Application::run(int argc, char** argv) {
             << ",\"rows\":" << viewport.rows() << ",\"x\":" << viewport.x() << ",\"y\":" << viewport.y()
             << ",\"follow\":" << (viewport.following()?"true":"false") << ",\"cursor_col\":" << cursor.col
             << ",\"cursor_row\":" << cursor.row
+            << ",\"help_visible\":" << (view_model.help_visible()?"true":"false")
             << ",\"quit_hold_elapsed_ms\":" << view_model.quit_hold_elapsed_ms() << "}\n";
         if (!state) { std::cerr << "Could not write state file\n"; result = 1; }
     }

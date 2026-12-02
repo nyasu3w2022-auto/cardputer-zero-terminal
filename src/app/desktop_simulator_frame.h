@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 struct SDL_Renderer;
@@ -44,6 +45,9 @@ public:
     bool process_events();
     void bind_dark_mode(lv_subject_t* dark_mode_subject);
     void set_terminal_input_callback(terminal::InputCallback callback);
+    // Invoke synchronously after dispatching an event to the terminal VM.
+    // Also gates the mouse keypad; neither route cancels a live Esc hold.
+    void set_terminal_modal(bool modal);
 
 private:
     static void flush_cb(lv_display_t* display, const lv_area_t* area, uint8_t* px_map);
@@ -58,6 +62,7 @@ private:
     void handle_event(const SDL_Event& event, bool& running);
     void handle_terminal_key(const SDL_Event& event);
     void quarantine_terminal_keys();
+    void capture_terminal_text(const std::string& candidate, bool suppress);
     void update_pointer(int32_t window_x, int32_t window_y, bool pressed);
     void emit_physical_key(int32_t sdl_key, bool pressed);
     void render();
@@ -75,10 +80,15 @@ private:
     terminal::EscapeHold terminal_escape_hold_;
     std::unordered_map<int32_t, TerminalPress> terminal_pressed_keys_;
     std::string terminal_suppressed_text_;
+    // Retained after key-up so delayed SDL_TEXTINPUT cannot leak a captured
+    // chord. A fresh ordinary keydown transfers that glyph back to the PTY.
+    std::unordered_set<std::string> terminal_blocked_text_;
     uint16_t terminal_sdl_modifiers_{0};
     uint16_t terminal_held_modifiers_{0};
     bool terminal_fn_pressed_{false};
     bool suppress_terminal_text_{false};
+    bool terminal_modal_{false};
+    bool terminal_text_needs_keydown_{false};
 
     SDL_Window* window_{nullptr};
     SDL_Renderer* renderer_{nullptr};

@@ -1,0 +1,83 @@
+ZRTerm 1.1~preview1 — pre-package validation
+Recorded: 2026-12-02 (JST)
+Branch: feature/help-overview-1.1-preview1
+Source baseline: 6b5feeab8542b608ec438068ef563cd254b166d3
+
+Scope
+- Fn+H local modal help with runtime build version and key assignments.
+- Overview 80x25 at 4x6 pixels, with separate readable 6x10 status.
+- Fn+I enlarges Overview -> Compact -> Large; Fn+U reverses.
+- Zoom and help are press-only; zoom saturates at each end.
+- PTY remains 80 columns by 25 rows.
+- No Shift+Fn edge jumps, settings UI, or persistent viewport settings.
+
+Host configure/build
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview1'
+cmake --build --preset linux-x86-64-dbg -j6
+Result: successful.
+
+Native unit/rendering suites
+ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
+terminal_core: PASS
+terminal_viewmodel: PASS
+pty_session: PASS
+terminal_input: PASS
+bitmap_font: PASS
+system_font_fallback: PASS
+terminal_rendering: PASS
+Result: 7/7 suites passed; final run 11.02 seconds.
+Rendering includes exact 80th-column/25th-row geometry, readable Overview status,
+all help text/version in three sizes, help/child-model independence,
+countdown above help, and Japanese wide-cursor inversion in Overview.
+
+SDL and real-PTY integration
+xvfb-run -a python3 tests/test_simulator.py --output build/simulator-tests-help-overview
+Result: 38/38 checks passed.
+Includes help input isolation, held-key ownership through closing, continued PTY
+output, one-step held zoom, endpoint saturation, Overview pan no-op, Fn+Esc,
+Esc close/continued three-second hold and release cancellation, clickable keys,
+and existing terminal input, Vim, colors, geometry and quit regressions.
+
+Japanese rendering integration
+xvfb-run -a python3 tests/test_japanese_rendering.py --output build/japanese-rendering-tests-help-overview
+Result: 61/61 checks passed in existing Compact/Large modes.
+Overview wide-cursor coverage is in terminal_rendering above, not part of these 61.
+Pillow emitted getdata() deprecation warnings; no failed assertions.
+
+ARM64 cross-build
+cmake --preset cp0-cross -DBUILD_TESTING=OFF -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview1'
+cmake --build --preset cp0-cross-rel -j6
+Result: successful.
+Binary: ELF 64-bit LSB PIE, AArch64.
+Interpreter: /lib/ld-linux-aarch64.so.1
+BuildID: d553145baa33d84d888bcc41c6c10ce53d125a34
+No ARM binary execution or hardware validation was performed here.
+
+4x6 font provenance
+Unmodified public-domain X11 4x6.bdf from:
+https://www.cl.cam.ac.uk/~mgk25/download/ucs-fonts.tar.gz
+Information: https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html
+Archive SHA256: 702fd1cdef9123e1871622a897727977c0933a420c50c94198f5bb22de8f0f8a
+Font SHA256: 14677cf206c468d5cd13e57a7479da635058b3abaa50900249a2b4d88ea97c76
+Font header: Janne V. Kujala; Public domain font. Share and enjoy.
+
+Captured output
+screenshot/terminal-help.png: native app capture, 320x170, not a device photo.
+screenshot/terminal-80x25.png: native app capture, 320x170, not a device photo.
+Both captures visually inspected; tiny Overview body text is intentional.
+
+Formal 1.0 preservation
+v1.0 tag: 13576200e1c57b65e41434e1d632d4c146a03292
+zrterm_1.0_arm64.deb SHA256:
+69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591
+zrterm-1.0-src.tar.gz SHA256:
+d3e081301712a00df421e3018bd29a100cd62eb896fbc3ae16172532177f5356
+Both hashes rechecked unchanged during this work.
+No main update, new GitHub Release, store submission or store PR change.
+Current live store/PR status was not rechecked.
+
+Boundary
+This is the frozen pre-package log. Package archive inspection and the final
+DEB hash are recorded separately after CPack to avoid a self-referential hash.
+The preview has NOT been validated on Cardputer Zero hardware.
+See docs/help-overview-preview1-ja.md for the requested hardware checks.
