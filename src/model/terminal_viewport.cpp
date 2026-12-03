@@ -65,6 +65,17 @@ void Viewport::pan(int dx, int dy) {
         0, TerminalModel::kRows - rows()));
 }
 
+void Viewport::jump_to_edge(ViewportEdge edge) {
+    if (mode_ == ViewportMode::Overview80x25) return;
+    following_ = false;
+    switch (edge) {
+        case ViewportEdge::Top: y_ = 0; break;
+        case ViewportEdge::Left: x_ = 0; break;
+        case ViewportEdge::Bottom: y_ = TerminalModel::kRows - rows(); break;
+        case ViewportEdge::Right: x_ = TerminalModel::kCols - columns(); break;
+    }
+}
+
 void Viewport::follow_cursor(int col, int row, bool visible) {
     if (mode_ == ViewportMode::Overview80x25 || !following_ || !visible) return;
     col = std::clamp(col, 0, TerminalModel::kCols - 1);

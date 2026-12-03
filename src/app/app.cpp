@@ -37,7 +37,7 @@
 #define APP_KEY_INPUT_DEVICE ""
 #endif
 #ifndef APP_VERSION
-#define APP_VERSION "1.1~preview2"
+#define APP_VERSION "1.1~preview3"
 #endif
 
 namespace app {
@@ -74,6 +74,7 @@ void help() {
         "  --state-file FILE  Save final viewport/cursor state as JSON (testing)\n"
         "  --help             Show help without opening display/input\n"
         "Device: Fn+H help; Fn+Q follow; Fn+W/A/S/D pan; Fn+I/U larger/smaller.\n"
+        "Shift+Fn+W/A/S/D jumps to the top/left/bottom/right edge in MAN.\n"
         "Sizes: 80x25 <-> 53x16 <-> 40x12 (stops at each end; no repeat).\n"
         "Desktop: hold Right Alt as Fn, or use the clickable virtual keyboard.\n"
         "Short ESC goes to the child; hold unmodified ESC for 3 seconds to exit.\n"

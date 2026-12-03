@@ -1,0 +1,93 @@
+ZRTerm 1.1~preview3 — single-axis viewport edge jumps
+Recorded: 2026-12-03 (JST)
+Branch: feature/help-overview-1.1-preview1
+Source baseline: 4bd187f31565edaae416a8367539040e76265e6a
+
+Requested scope
+Shift+Fn+W: Top, y=0; preserve x.
+Shift+Fn+A: Left, x=0; preserve y.
+Shift+Fn+S: Bottom, y=25-viewport_rows; preserve x.
+Shift+Fn+D: Right, x=80-viewport_columns; preserve y.
+Compact53x16 and Large40x12 enter MAN even if already at the selected edge.
+Overview80x25 is a no-op, preserving AUTO/MAN and saved MAN origin.
+Jumps are press-only; ordinary Fn+WASD pans retain their repeat behavior.
+Help suppresses jumps and normal input; PTY output continues.
+Help adds one keybinding row, Shift+Fn+WASD  Jump to edge, totaling 10 lines
+including the runtime version. Removed specification rows remain absent.
+No settings UI, viewport persistence, or dedicated corner bindings added.
+
+User report and unresolved rendering issue
+On 2026-12-03 the user reported preview2 guide checks 1,2,3,4 OK.
+Exact scope: docs/device-confirmation-v1.1~preview2-ja.md.
+This is not a preview3 hardware acceptance report.
+The user also reports a longstanding glyph expected at the right edge
+sometimes appearing at the left, made clearer by Overview80x25.
+Status: UNRESOLVED; cause unknown. User requests edge jumps before diagnosis.
+No linewrap, terminal model, libvterm, or terminal-cell drawing fix included.
+Passing these tests does NOT establish that reported issue is resolved.
+
+Identity
+CMake numeric version: 1.1
+APP_RELEASE_VERSION / metadata / Debian version: 1.1~preview3
+APP_DEBIAN_REVISION: empty
+Expected DEB: dist/zrterm_1.1~preview3_arm64.deb
+
+Host build and native suites
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview3'
+cmake --build --preset linux-x86-64-dbg -j6
+ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
+Result: successful build; 7/7 suites passed; 10.83 seconds.
+Suites: terminal_core, terminal_viewmodel, pty_session, terminal_input,
+bitmap_font, system_font_fallback, terminal_rendering.
+Subgroup results: core22/22, viewmodel14/14, input48/48.
+Tests cover all edges, both partial viewport sizes, other-axis invariance,
+already-at-edge AUTO->MAN, Overview preservation, help suppression,
+terminal cursor/cells/revision/child-byte and real-PTY 80x25 invariance.
+Exact 320x170 help frame is checked in all three sizes.
+Input tests cover raw/matrix/media codes, logical Shift vs CapsLock,
+press/release orders, captured ownership, repeats and conventional USB safety.
+Input agent also ran isolated ASan+UBSan tests: 48 groups passed, clean.
+
+SDL and real PTY integration
+xvfb-run -a python3 tests/test_simulator.py --output build/simulator-tests-edge-jump-preview3
+Result: 44/44 checks passed (existing38 plus new6 grouped checks).
+New checks: all-edge axis preservation in Compact/Large; MAN even at edge;
+press-only behavior and keydown ownership after modifiers change;
+Overview no-op/saved MAN origin; help suppression and real PTY isolation;
+clickable virtual Shift+Fn keyboard.
+
+Japanese rendering integration
+xvfb-run -a python3 tests/test_japanese_rendering.py --output build/japanese-rendering-tests-edge-jump-preview3
+Result: 61/61 checks passed in Compact/Large.
+These fixtures are regression coverage, not a reproduction or resolution
+of the user's separately reported right-edge/left-edge rendering issue.
+Pillow emitted getdata() deprecation warnings; no failed assertions.
+
+ARM64 cross-build
+cmake --preset cp0-cross -DBUILD_TESTING=OFF -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview3'
+cmake --build --preset cp0-cross-rel -j6
+Result: successful; ELF64 AArch64 PIE.
+Interpreter: /lib/ld-linux-aarch64.so.1
+BuildID: dd266afccc40a59b73f4df0c0e1bbc3c918f3af1
+No ARM executable execution or Cardputer Zero hardware validation here.
+
+Presented output
+screenshot/terminal-help.png was captured from the native 1.1~preview3
+app: 320x170, visually inspected, all 10 lines fit with the new keybinding.
+Not a device photograph or a composited illustrative image.
+Package inspection checks its byte equality plus actual ARM64 binary literals.
+
+Preservation
+Formal 1.0 DEB SHA256:
+69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591
+Formal 1.0 source SHA256:
+d3e081301712a00df421e3018bd29a100cd62eb896fbc3ae16172532177f5356
+Previous 1.1~preview2 DEB SHA256:
+3d6f1c6a3bdb302b81912a812b0a5e39bdd7bfea7841e295c4f0d93b21846dc5
+Rechecked unchanged before this package generation.
+Main/v1.0/formal release/store submission unchanged; no new release/store action.
+Current live PR/store status not rechecked.
+
+This log is frozen before CPack. Final package tests and SHA are recorded
+separately after package generation to avoid self-referential hashes.
+Preview3 hardware confirmation remains pending.

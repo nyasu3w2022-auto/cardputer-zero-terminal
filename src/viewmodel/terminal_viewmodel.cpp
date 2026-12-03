@@ -28,6 +28,10 @@ bool TerminalViewModel::handle(const TerminalInputEvent& event) {
             case LocalAction::PanLeft: viewport_.pan(-1, 0); break;
             case LocalAction::PanDown: viewport_.pan(0, 1); break;
             case LocalAction::PanRight: viewport_.pan(1, 0); break;
+            case LocalAction::JumpTop: viewport_.jump_to_edge(ViewportEdge::Top); break;
+            case LocalAction::JumpLeft: viewport_.jump_to_edge(ViewportEdge::Left); break;
+            case LocalAction::JumpBottom: viewport_.jump_to_edge(ViewportEdge::Bottom); break;
+            case LocalAction::JumpRight: viewport_.jump_to_edge(ViewportEdge::Right); break;
             case LocalAction::ZoomIn: viewport_.zoom_in(); break;
             case LocalAction::ZoomOut: viewport_.zoom_out(); break;
             case LocalAction::ToggleHelp: // Handled before modal input filtering.

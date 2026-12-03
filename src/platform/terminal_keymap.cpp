@@ -250,12 +250,20 @@ bool TerminalKeymap::local_action(unsigned int code, int scan,
     // Sym and Fn layers are mutually exclusive in the public driver. Require
     // logical Fn even for media codes; plain USB media keys never pan/quit.
     if (physical != KEY_RESERVED) code = physical;
+    // Capture the logical Shift layer at keydown (including driver Shift lock),
+    // never CapsLock. Jumps are deliberately absent from is_pan(), so the
+    // captured action remains a press-only edge even after modifiers change.
+    const bool shift = (modifiers() & VTERM_MOD_SHIFT) != 0;
     switch (code) {
     case KEY_Q: case KEY_PLAYPAUSE: action = LocalAction::ToggleFollow; return true;
-    case KEY_W: case KEY_PREVIOUSSONG: action = LocalAction::PanUp; return true;
-    case KEY_A: case KEY_MUTE: action = LocalAction::PanLeft; return true;
-    case KEY_S: case KEY_VOLUMEDOWN: action = LocalAction::PanDown; return true;
-    case KEY_D: case KEY_VOLUMEUP: action = LocalAction::PanRight; return true;
+    case KEY_W: case KEY_PREVIOUSSONG:
+        action = shift ? LocalAction::JumpTop : LocalAction::PanUp; return true;
+    case KEY_A: case KEY_MUTE:
+        action = shift ? LocalAction::JumpLeft : LocalAction::PanLeft; return true;
+    case KEY_S: case KEY_VOLUMEDOWN:
+        action = shift ? LocalAction::JumpBottom : LocalAction::PanDown; return true;
+    case KEY_D: case KEY_VOLUMEUP:
+        action = shift ? LocalAction::JumpRight : LocalAction::PanRight; return true;
     case KEY_I: case KEY_BRIGHTNESSUP: action = LocalAction::ZoomIn; return true;
     case KEY_U: case KEY_BRIGHTNESSDOWN: action = LocalAction::ZoomOut; return true;
     case KEY_H: case KEY_HELP: action = LocalAction::ToggleHelp; return true;

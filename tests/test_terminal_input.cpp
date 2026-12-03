@@ -115,6 +115,315 @@ void all_fn_actions() {
     }
 }
 
+struct DirectionCase {
+    unsigned short raw, transformed;
+    int scan;
+    LocalAction pan, jump;
+    char text;
+};
+const DirectionCase direction_cases[] = {
+    {KEY_W, KEY_PREVIOUSSONG, 0x11, LocalAction::PanUp, LocalAction::JumpTop, 'w'},
+    {KEY_A, KEY_MUTE, 0x20, LocalAction::PanLeft, LocalAction::JumpLeft, 'a'},
+    {KEY_S, KEY_VOLUMEDOWN, 0x21, LocalAction::PanDown, LocalAction::JumpBottom, 's'},
+    {KEY_D, KEY_VOLUMEUP, 0x22, LocalAction::PanRight, LocalAction::JumpRight, 'd'}
+};
+
+void shift_fn_jumps_all_paths_and_press_orders() {
+    for (const auto& c : direction_cases) {
+        // Raw and transformed codes, each with and without actual v5 scans.
+        for (int mode = 0; mode < 4; ++mode) {
+            const auto code = mode % 2 == 0 ? c.raw : c.transformed;
+            const auto scan = mode < 2 ? -1 : c.scan;
+            for (auto shift : {KEY_LEFTSHIFT, KEY_RIGHTSHIFT}) {
+                for (bool shift_first : {false, true}) {
+                    Harness h;
+                    h.key(shift_first ? shift : KEY_DVD, 1, 0);
+                    h.key(shift_first ? KEY_DVD : shift, 1, 1);
+                    CHECK(h.map.fn_active());
+                    CHECK(h.map.modifiers() == VTERM_MOD_SHIFT);
+                    h.key(code, 2, 9, scan); // orphan repeat never creates an edge
+                    h.key(code, 1, 10, scan);
+                    h.key(code, 1, 11, scan); // duplicate down does not retrigger
+                    h.key(code, 2, 460, scan); // kernel repeat is always ignored
+                    h.map.advance(460);
+                    h.map.advance(5000); // neither timer nor catch-up emits
+                    CHECK(h.events.size() == 1);
+                    h.local(0, c.jump);
+                    h.key(code, 0, 5001, scan);
+                    h.key(code, 2, 5002, scan);
+                    h.key(code, 1, 5003, scan); // release permits one fresh edge
+                    h.key(code, 2, 5500, scan);
+                    h.map.advance(10000);
+                    CHECK(h.events.size() == 2);
+                    h.local(1, c.jump);
+                }
+            }
+        }
+    }
+}
+
+void shift_fn_matrix_identity_and_changed_release() {
+    for (const auto& c : direction_cases) {
+        Harness h;
+        h.key(KEY_DVD, 1, 0, 0x42);
+        h.key(KEY_LEFTSHIFT, 1, 1, 0x41);
+        // An unrelated translated name must still route by matrix identity.
+        h.key(KEY_NEXTSONG, 1, 10, c.scan);
+        h.local(0, c.jump);
+        h.key(KEY_LEFTSHIFT, 0, 20, 0x41);
+        h.key(KEY_DVD, 0, 21, 0x42);
+        h.key(c.raw, 2, 500, c.scan);
+        h.key(c.transformed, 2, 560, c.scan);
+        h.map.advance(5000);
+        h.key(c.raw, 0, 5001, c.scan); // scan releases the original NEXTSONG
+        h.key(KEY_NEXTSONG, 2, 5002, c.scan);
+        h.map.advance(10000);
+        CHECK(h.events.size() == 1);
+        h.tap(c.raw, 10001, c.scan);
+        CHECK(h.events.size() == 2);
+        h.text(1, std::string(1, c.text));
+    }
+}
+
+void shift_fn_jump_capture_after_modifier_changes() {
+    for (const auto& c : direction_cases) {
+        for (int mode = 0; mode < 4; ++mode) {
+            const auto code = mode % 2 == 0 ? c.raw : c.transformed;
+            const auto scan = mode < 2 ? -1 : c.scan;
+            for (auto shift : {KEY_LEFTSHIFT, KEY_RIGHTSHIFT}) {
+                for (bool shift_first : {false, true}) {
+                    Harness h;
+                    h.key(KEY_DVD, 1);
+                    h.key(shift, 1, 1);
+                    h.key(code, 1, 10, scan);
+                    h.key(shift_first ? shift : KEY_DVD, 0, 20);
+                    h.key(code, 2, 500, scan);
+                    h.map.advance(1000);
+                    h.key(shift_first ? KEY_DVD : shift, 0, 1001);
+                    // Scan-bearing variants may switch the reported Linux code.
+                    const auto changed_code = scan >= 0 ? c.raw : code;
+                    h.key(changed_code, 2, 1100, scan);
+                    h.map.advance(5000);
+                    h.key(KEY_DVD, 1, 5001);
+                    h.key(shift, 1, 5002);
+                    h.key(changed_code, 2, 5500, scan);
+                    h.map.advance(10000);
+                    CHECK(h.events.size() == 1);
+                    h.local(0, c.jump); // never becomes pan or ordinary text
+                    h.key(changed_code, 0, 10001, scan);
+                    h.tap(code, 10010, scan);
+                    h.local(1, c.jump);
+                    h.key(KEY_DVD, 0, 10020);
+                    h.key(shift, 0, 10021);
+                    h.tap(c.raw, 10030, scan);
+                    h.text(2, std::string(1, c.text));
+                    CHECK(h.events.size() == 3);
+                }
+            }
+        }
+    }
+}
+
+void fn_pan_capture_remains_repeatable_when_shift_changes() {
+    for (const auto& c : direction_cases) {
+        for (int mode = 0; mode < 4; ++mode) {
+            const auto code = mode % 2 == 0 ? c.raw : c.transformed;
+            const auto scan = mode < 2 ? -1 : c.scan;
+            for (bool kernel : {false, true}) {
+                Harness h;
+                h.key(KEY_DVD, 1);
+                h.key(code, 1, 10, scan);
+                h.key(KEY_RIGHTSHIFT, 1, 20);
+                if (kernel) h.key(code, 2, 100, scan);
+                h.map.advance(460);
+                CHECK(h.events.size() == 2);
+                h.key(code, 2, 461, scan); // late kernel cannot double timer
+                CHECK(h.events.size() == (kernel ? 3U : 2U));
+                h.key(KEY_DVD, 0, 470);
+                h.key(KEY_RIGHTSHIFT, 0, 471);
+                if (kernel) h.key(code, 2, 520, scan);
+                h.map.advance(520);
+                const auto count = kernel ? 4U : 3U;
+                CHECK(h.events.size() == count);
+                for (std::size_t i = 0; i < count; ++i) h.local(i, c.pan);
+                const auto changed_code = scan >= 0 ? c.raw : code;
+                h.key(changed_code, 0, 521, scan);
+                h.key(code, 2, 522, scan);
+                h.map.advance(5000);
+                CHECK(h.events.size() == count);
+                h.key(KEY_DVD, 1, 5001);
+                h.key(KEY_RIGHTSHIFT, 1, 5002);
+                h.tap(code, 5010, scan);
+                h.local(count, c.jump); // only a new down chooses the new layer
+                CHECK(h.events.size() == count + 1);
+            }
+        }
+    }
+}
+
+void shift_fn_caps_is_not_shift_and_logical_lock_works() {
+    for (const auto& c : direction_cases) {
+        for (int mode = 0; mode < 4; ++mode) {
+            const auto code = mode % 2 == 0 ? c.raw : c.transformed;
+            const auto scan = mode < 2 ? -1 : c.scan;
+            Harness h;
+            h.tap(KEY_CAPSLOCK);
+            h.key(KEY_DVD, 1, 2);
+            CHECK(h.map.caps_lock());
+            CHECK(h.map.modifiers() == VTERM_MOD_NONE);
+            h.key(code, 1, 10, scan);
+            h.map.advance(460);
+            CHECK(h.events.size() == 2);
+            h.local(0, c.pan);
+            h.local(1, c.pan);
+            h.key(code, 0, 461, scan);
+            h.key(KEY_LEFTSHIFT, 1, 470, 0x41);
+            h.tap(code, 480, scan); // Shift+Caps still jumps, not XOR casing
+            h.local(2, c.jump);
+            h.key(KEY_LEFTSHIFT, 0, 490, 0x41);
+            h.tap(code, 500, scan);
+            h.local(3, c.pan);
+            CHECK(h.events.size() == 4);
+
+            // A driver Shift lock is just a persistent logical Shift. Snapshot
+            // quarantine applies to old payloads, not newly pressed chords.
+            Harness locked;
+            locked.map.synchronize({KEY_DVD, KEY_LEFTSHIFT}, true);
+            locked.tap(code, 10, scan);
+            locked.tap(code, 20, scan);
+            locked.map.advance(5000);
+            CHECK(locked.events.size() == 2);
+            locked.local(0, c.jump);
+            locked.local(1, c.jump);
+        }
+    }
+    Harness dual;
+    dual.key(KEY_DVD, 1);
+    dual.key(KEY_LEFTSHIFT, 1, 1);
+    dual.key(KEY_RIGHTSHIFT, 1, 2);
+    dual.key(KEY_LEFTSHIFT, 0, 3);
+    dual.tap(KEY_W, 10);
+    dual.local(0, LocalAction::JumpTop);
+    dual.key(KEY_RIGHTSHIFT, 0, 20);
+    dual.tap(KEY_W, 30);
+    dual.local(1, LocalAction::PanUp);
+    CHECK(dual.events.size() == 2);
+}
+
+void shift_fn_preserves_other_chords_and_sym() {
+    for (auto shift : {KEY_LEFTSHIFT, KEY_RIGHTSHIFT}) {
+        Harness h;
+        h.key(KEY_DVD, 1);
+        h.key(shift, 1, 1);
+        h.key(KEY_LEFTCTRL, 1, 2);
+        h.key(KEY_RIGHTALT, 1, 3);
+        const std::pair<unsigned short, LocalAction> others[] = {
+            {KEY_Q, LocalAction::ToggleFollow}, {KEY_PLAYPAUSE, LocalAction::ToggleFollow},
+            {KEY_I, LocalAction::ZoomIn}, {KEY_BRIGHTNESSUP, LocalAction::ZoomIn},
+            {KEY_U, LocalAction::ZoomOut}, {KEY_BRIGHTNESSDOWN, LocalAction::ZoomOut},
+            {KEY_H, LocalAction::ToggleHelp}, {KEY_HELP, LocalAction::ToggleHelp},
+            {KEY_ESC, LocalAction::Quit}
+        };
+        std::size_t index = 0;
+        for (const auto& c : others) {
+            h.key(c.first, 1, 10 + index * 2);
+            h.key(c.first, 2, 11 + index * 2);
+            h.key(c.first, 0, 12 + index * 2);
+            h.local(index++, c.second);
+        }
+        for (const auto& c : direction_cases) {
+            h.tap(c.raw, 100 + index * 2, c.scan);
+            h.local(index++, c.jump); // Ctrl/Alt do not alter local jumps
+        }
+        h.tap(KEY_C, 200, 0x34);
+        const auto mods = static_cast<VTermModifier>(VTERM_MOD_SHIFT | VTERM_MOD_CTRL | VTERM_MOD_ALT);
+        h.special(index++, VTERM_KEY_RIGHT, mods);
+        h.map.advance(5000);
+        CHECK(h.events.size() == index);
+    }
+    const unsigned short sym_codes[] = {KEY_NUMLOCK, KEY_KP1, KEY_KP2, KEY_KP3};
+    const std::string glyphs = "`;:'";
+    for (int mode = 0; mode < 4; ++mode) {
+        Harness sym;
+        sym.key(KEY_LEFTSHIFT, 1, 0, 0x41);
+        sym.key(KEY_CD, 1, 1, 0x43);
+        // Even an inconsistent snapshot with both layer modifiers cannot turn
+        // an identified Sym glyph into a local edge jump.
+        sym.key(KEY_DVD, 1, 2, 0x42);
+        std::size_t index = 0;
+        for (const auto& c : direction_cases) {
+            const auto code = mode % 2 == 0 ? c.raw : sym_codes[index];
+            const auto scan = mode < 2 ? -1 : c.scan;
+            sym.tap(code, 10 + index * 2, scan);
+            sym.text(index, glyphs.substr(index, 1));
+            ++index;
+        }
+        CHECK(sym.events.size() == index);
+        CHECK(sym.map.modifiers() == VTERM_MOD_SHIFT);
+    }
+}
+
+void shift_fn_modal_jump_holds_never_leak() {
+    for (const auto& c : direction_cases) {
+        for (int mode = 0; mode < 4; ++mode) {
+            const auto code = mode % 2 == 0 ? c.raw : c.transformed;
+            const auto scan = mode < 2 ? -1 : c.scan;
+            for (bool preexisting : {false, true}) {
+                Harness h;
+                h.key(KEY_DVD, 1);
+                h.key(KEY_LEFTSHIFT, 1, 1);
+                if (preexisting) h.key(code, 1, 10, scan);
+                h.map.set_modal(true);
+                h.key(code, 1, 20, scan);
+                h.key(code, 2, 500, scan);
+                h.map.advance(1000);
+                const auto count = preexisting ? 1U : 0U;
+                CHECK(h.events.size() == count);
+                if (preexisting) h.local(0, c.jump);
+                h.map.set_modal(false);
+                h.key(KEY_DVD, 0, 1010);
+                h.key(KEY_LEFTSHIFT, 0, 1011);
+                h.key(code, 1, 1020, scan);
+                h.key(scan >= 0 ? c.raw : code, 2, 1030, scan);
+                h.map.advance(5000);
+                CHECK(h.events.size() == count); // help close cannot unquarantine
+                h.key(scan >= 0 ? c.raw : code, 0, 5001, scan);
+                h.tap(c.raw, 5010, scan);
+                h.text(count, std::string(1, c.text));
+                h.key(KEY_DVD, 1, 5020);
+                h.key(KEY_RIGHTSHIFT, 1, 5021);
+                h.tap(code, 5030, scan);
+                h.local(count + 1, c.jump);
+                CHECK(h.events.size() == count + 2);
+            }
+        }
+    }
+}
+
+void shift_fn_conventional_usb_and_plain_shift_safety() {
+    for (auto shift : {KEY_LEFTSHIFT, KEY_RIGHTSHIFT}) {
+        for (bool cardputer : {false, true}) {
+            Harness h(cardputer);
+            h.key(shift, 1);
+            if (!cardputer) {
+                h.key(KEY_DVD, 1, 1, 0x42);
+                h.key(KEY_CD, 1, 2, 0x43);
+            }
+            CHECK(!h.map.fn_active());
+            std::size_t index = 0;
+            for (const auto& c : direction_cases) {
+                h.tap(c.raw, 10 + index * 2, c.scan);
+                h.text(index++, std::string(1, static_cast<char>(c.text - 'a' + 'A')), VTERM_MOD_SHIFT);
+                h.tap(c.transformed, 30 + index * 2, c.scan);
+                // Matrix scans may be meaningful only in a Cardputer Fn layer.
+                CHECK(h.events.size() == index);
+            }
+            h.map.advance(5000);
+            CHECK(h.events.size() == index);
+        }
+    }
+}
+
 void q_zoom_quit_are_one_shot() {
     for (auto code : {KEY_PLAYPAUSE, KEY_BRIGHTNESSUP, KEY_BRIGHTNESSDOWN,
                       KEY_I, KEY_U, KEY_HELP, KEY_H, KEY_ESC}) {
@@ -1171,6 +1480,14 @@ int main() {
     const std::pair<const char*, std::function<void()>> tests[] = {
         {"safe defaults", defaults},
         {"all Fn raw/media/scan actions", all_fn_actions},
+        {"Shift+Fn jumps all paths and press orders", shift_fn_jumps_all_paths_and_press_orders},
+        {"Shift+Fn matrix identity and changed release", shift_fn_matrix_identity_and_changed_release},
+        {"Shift+Fn edge ownership across modifier changes", shift_fn_jump_capture_after_modifier_changes},
+        {"Fn pan repeat ownership across Shift changes", fn_pan_capture_remains_repeatable_when_shift_changes},
+        {"Shift+Fn excludes Caps and supports logical lock", shift_fn_caps_is_not_shift_and_logical_lock_works},
+        {"Shift+Fn preserves other chords and Sym", shift_fn_preserves_other_chords_and_sym},
+        {"modal jump holds never leak", shift_fn_modal_jump_holds_never_leak},
+        {"Shift+Fn USB and plain Shift safety", shift_fn_conventional_usb_and_plain_shift_safety},
         {"Q/zoom/help/quit one shot", q_zoom_quit_are_one_shot},
         {"media and USB isolation", media_without_fn_and_usb_safety},
         {"release capture", release_capture_no_leaks},

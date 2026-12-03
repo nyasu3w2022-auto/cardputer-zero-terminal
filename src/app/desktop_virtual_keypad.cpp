@@ -609,12 +609,16 @@ bool DesktopVirtualKeypad::make_fn_event(uint32_t key, VTermModifier modifiers,
     event = {};
     event.kind = Kind::Local;
     event.modifiers = modifiers;
+    // Both SDL keydowns and pointer keys pass their combined physical/virtual
+    // modifiers here. Only logical Shift selects the edge action; Caps does
+    // not. Existing pan-only repeat routes leave these jumps press-only.
+    const bool shift = (modifiers & VTERM_MOD_SHIFT) != 0;
     switch (key) {
         case SDLK_q: event.action = LocalAction::ToggleFollow; return true;
-        case SDLK_w: event.action = LocalAction::PanUp; return true;
-        case SDLK_a: event.action = LocalAction::PanLeft; return true;
-        case SDLK_s: event.action = LocalAction::PanDown; return true;
-        case SDLK_d: event.action = LocalAction::PanRight; return true;
+        case SDLK_w: event.action = shift ? LocalAction::JumpTop : LocalAction::PanUp; return true;
+        case SDLK_a: event.action = shift ? LocalAction::JumpLeft : LocalAction::PanLeft; return true;
+        case SDLK_s: event.action = shift ? LocalAction::JumpBottom : LocalAction::PanDown; return true;
+        case SDLK_d: event.action = shift ? LocalAction::JumpRight : LocalAction::PanRight; return true;
         case SDLK_i: event.action = LocalAction::ZoomIn; return true;
         case SDLK_u: event.action = LocalAction::ZoomOut; return true;
         case SDLK_h: event.action = LocalAction::ToggleHelp; return true;

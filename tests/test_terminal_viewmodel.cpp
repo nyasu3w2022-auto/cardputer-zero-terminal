@@ -99,7 +99,8 @@ int main() {
             for (const auto value : {VTERM_KEY_UP, VTERM_KEY_ENTER, VTERM_KEY_TAB, VTERM_KEY_BACKSPACE})
                 check(!f.vm.handle(key(value)), "keys are swallowed rather than quit");
             for (const auto action : {LocalAction::ToggleFollow, LocalAction::PanUp, LocalAction::PanLeft,
-                    LocalAction::PanDown, LocalAction::PanRight, LocalAction::ZoomIn, LocalAction::ZoomOut})
+                    LocalAction::PanDown, LocalAction::PanRight, LocalAction::ZoomIn, LocalAction::ZoomOut,
+                    LocalAction::JumpTop, LocalAction::JumpLeft, LocalAction::JumpBottom, LocalAction::JumpRight})
                 check(!f.vm.handle(local(action)), "local navigation is swallowed");
             check(f.vm.help_visible(), "ordinary input cannot dismiss help");
             position(f.viewport, 10, 5);
@@ -236,6 +237,137 @@ int main() {
             f.model.feed("\x1b[H");
             f.vm.handle(local(LocalAction::ZoomIn)); position(f.viewport, 20, 8);
             check(!f.viewport.following(), "manual round trip retains origin despite current cursor");
+        }},
+        {"viewmodel routes all edge jumps preserving the other axis and model", [] {
+            for (const auto mode : {ViewportMode::Compact53x16, ViewportMode::Large40x12}) {
+                for (const bool initially_following : {false, true}) {
+                    struct Jump { LocalAction action; int x, y; };
+                    const Jump jumps[]{
+                        {LocalAction::JumpTop, 10, 0},
+                        {LocalAction::JumpLeft, 0, 5},
+                        {LocalAction::JumpBottom, 10, mode == ViewportMode::Compact53x16 ? 9 : 13},
+                        {LocalAction::JumpRight, mode == ViewportMode::Compact53x16 ? 27 : 40, 5}
+                    };
+                    for (const auto& jump : jumps) {
+                        Fixture f;
+                        f.viewport.set_mode(mode);
+                        f.viewport.pan(10, 5);
+                        if (initially_following) f.viewport.toggle_follow();
+                        f.model.feed("LIVE\x1b[25;80H");
+                        const auto revision = f.model.revision();
+                        for (int repeat = 0; repeat < 3; ++repeat) {
+                            check(!f.vm.handle(local(jump.action)), "edge jump must not quit");
+                            position(f.viewport, jump.x, jump.y);
+                            check(!f.viewport.following() && f.viewport.mode() == mode,
+                                "edge jump enters MAN without zoom, including repeats");
+                            f.vm.update_follow();
+                            position(f.viewport, jump.x, jump.y);
+                        }
+                        // The selected edge is already reached, but AUTO must
+                        // still be disabled before handle's update_follow.
+                        f.viewport.toggle_follow();
+                        f.vm.handle(local(jump.action));
+                        position(f.viewport, jump.x, jump.y);
+                        check(!f.viewport.following(), "AUTO jump at edge still enters MAN");
+                        check(f.model.cursor().row == 24 && f.model.cursor().col == 79 &&
+                              f.model.cursor_visible(), "jumps must not move or hide terminal cursor");
+                        check(f.model.revision() == revision && f.model.cell(0, 0).chars[0] == 'L' &&
+                              f.model.cell(0, 3).chars[0] == 'E', "jumps cannot modify model cells or revision");
+                        check(f.child_output.empty(), "jumps send no child bytes");
+                    }
+                }
+            }
+        }},
+        {"viewmodel overview jumps preserve follow state and saved MAN origin", [] {
+            for (const auto return_mode : {ViewportMode::Compact53x16, ViewportMode::Large40x12}) {
+                for (const bool initially_following : {false, true}) {
+                    Fixture f;
+                    f.viewport.set_mode(return_mode);
+                    f.viewport.pan(20, 8);
+                    if (initially_following) f.viewport.toggle_follow();
+                    f.viewport.set_mode(ViewportMode::Overview80x25);
+                    f.model.feed("\x1b[25;80H");
+                    for (const auto action : {LocalAction::JumpTop, LocalAction::JumpLeft,
+                            LocalAction::JumpBottom, LocalAction::JumpRight}) {
+                        for (int repeat = 0; repeat < 3; ++repeat) {
+                            check(!f.vm.handle(local(action)), "overview jump must not quit");
+                            position(f.viewport, 0, 0);
+                            check(f.viewport.following() == initially_following &&
+                                  f.viewport.mode() == ViewportMode::Overview80x25,
+                                "overview jump leaves AUTO or MAN unchanged");
+                        }
+                    }
+                    if (initially_following) f.vm.handle(local(LocalAction::ToggleFollow));
+                    f.viewport.set_mode(return_mode);
+                    f.vm.update_follow();
+                    position(f.viewport, 20, 8);
+                    check(!f.viewport.following() && f.child_output.empty(),
+                        "overview jump preserves saved MAN origin and sends no bytes");
+                }
+            }
+        }},
+        {"help suppresses edge jumps in every mode without changing AUTO MAN or saved origin", [] {
+            for (const auto mode : {ViewportMode::Compact53x16, ViewportMode::Large40x12,
+                    ViewportMode::Overview80x25}) {
+                for (const bool initially_following : {false, true}) {
+                    Fixture f;
+                    f.viewport.pan(20, 8);
+                    if (initially_following) f.viewport.toggle_follow();
+                    f.viewport.set_mode(mode);
+                    f.model.feed("LIVE\x1b[25;80H");
+                    const auto revision = f.model.revision();
+                    f.vm.handle(local(LocalAction::ToggleHelp));
+                    for (const auto action : {LocalAction::JumpTop, LocalAction::JumpLeft,
+                            LocalAction::JumpBottom, LocalAction::JumpRight}) {
+                        for (int repeat = 0; repeat < 3; ++repeat) {
+                            check(!f.vm.handle(local(action)), "modal jump must not quit");
+                            if (mode == ViewportMode::Overview80x25) position(f.viewport, 0, 0);
+                            else position(f.viewport, 20, 8);
+                            check(f.vm.help_visible() && f.viewport.mode() == mode &&
+                                  f.viewport.following() == initially_following,
+                                "help swallows jumps without changing viewport state");
+                        }
+                    }
+                    check(f.child_output.empty() && f.model.revision() == revision &&
+                          f.model.cursor().row == 24 && f.model.cursor().col == 79,
+                        "modal jumps cannot change terminal or send bytes");
+                    f.vm.handle(local(LocalAction::ToggleHelp));
+                    if (mode == ViewportMode::Overview80x25) {
+                        if (initially_following) f.viewport.toggle_follow();
+                        f.viewport.set_mode(ViewportMode::Compact53x16);
+                        position(f.viewport, 20, 8);
+                    }
+                }
+            }
+        }},
+        {"edge jumps leave a connected real PTY and terminal cursor unchanged in every mode", [] {
+            Fixture f;
+            PtySession session;
+            std::string error;
+            check(session.start({"/bin/sh", "-c", "IFS= read -r line"}, error), error);
+            const int descriptor = session.fd();
+            f.model.set_output_callback([&](std::string_view bytes) {
+                f.child_output.append(bytes);
+                check(session.write(bytes), "accept terminal bytes into connected PTY");
+            });
+            f.model.feed("LIVE\x1b[25;80H");
+            const auto revision = f.model.revision();
+            for (const auto mode : {ViewportMode::Compact53x16, ViewportMode::Large40x12,
+                    ViewportMode::Overview80x25}) {
+                f.viewport.set_mode(mode);
+                for (const auto action : {LocalAction::JumpTop, LocalAction::JumpLeft,
+                        LocalAction::JumpBottom, LocalAction::JumpRight}) {
+                    check(!f.vm.handle(local(action)), "connected jump must not quit");
+                    check(f.child_output.empty(), "local jumps must never write to connected PTY");
+                    check(session.fd() == descriptor && session.running(), "jumps cannot replace or close PTY");
+                    pty_size(session);
+                    check(TerminalModel::kCols == 80 && TerminalModel::kRows == 25 &&
+                          f.model.cursor().row == 24 && f.model.cursor().col == 79 &&
+                          f.model.cursor_visible(), "jumps preserve virtual dimensions and cursor");
+                    check(f.model.revision() == revision && f.model.cell(0, 0).chars[0] == 'L' &&
+                          f.model.cell(0, 3).chars[0] == 'E', "jumps leave terminal content unchanged");
+                }
+            }
         }}
     };
     int failures = 0;

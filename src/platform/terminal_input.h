@@ -10,7 +10,8 @@ namespace terminal {
 
 enum class LocalAction {
     ToggleFollow, PanUp, PanLeft, PanDown, PanRight, ZoomIn, ZoomOut, Quit,
-    ToggleHelp
+    ToggleHelp,
+    JumpTop, JumpLeft, JumpBottom, JumpRight
 };
 
 struct TerminalInputEvent {

@@ -93,6 +93,13 @@ class Run:
         edge('Alt_R', False)
         time.sleep(0.06)
 
+    def shift_fn(self, key, shift='Shift_L'):
+        edge(shift, True)
+        try:
+            self.fn(key)
+        finally:
+            edge(shift, False)
+
     def click(self, x, y, hold=0):
         xd('mousemove', '--window', self.window, x, y)
         xd('mousedown', '1')
@@ -652,6 +659,107 @@ def escape_virtual_hold():
     assert state['quit_hold_elapsed_ms'] == 3000, state
 
 
+def edge_jump_axes():
+    # Fixed hidden cursor avoids AUTO repositioning during fixture setup.
+    script = ('import os,tty,time; tty.setraw(0); '
+              'os.write(1,b"\x1b[?25l\x1b[2J\x1b[7;8H"); time.sleep(7)')
+    for mode, options, columns, rows in [('compact', [], 53, 16), ('large', ['--large'], 40, 12)]:
+        expected = {'w': (5, 0), 'a': (0, 4), 's': (5, 25-rows), 'd': (80-columns, 4)}
+        for key, position in expected.items():
+            run = Run('edge-axis-' + mode + '-' + key, ['python3', '-c', script], options)
+            for _ in range(5):
+                run.fn('d')
+            for _ in range(4):
+                run.fn('s')
+            run.shift_fn(key, 'Shift_R' if key in ('s', 'd') else 'Shift_L')
+            state = run.end()
+            assert (state['x'], state['y']) == position, (mode, key, state)
+            assert (state['follow'], state['cursor_col'], state['cursor_row']) == (False, 7, 6), state
+            check_status_colors(run, state, (columns, rows), False)
+
+
+def edge_jump_auto_manual():
+    for mode, options, y in [('compact', [], 9), ('large', ['--large'], 13)]:
+        run = Run('edge-auto-manual-' + mode, options=options)
+        run.shift_fn('a')  # already at the left edge: still changes AUTO to MAN
+        state = run.end()
+        assert (state['x'], state['y'], state['follow']) == (0, y, False), state
+        assert (state['cursor_col'], state['cursor_row']) == (21, 22), state
+
+
+def edge_jump_press_ownership():
+    for mode, options, maximum in [('compact', [], 27), ('large', ['--large'], 40)]:
+        run = Run('edge-press-only-' + mode, options=options)
+        edge('Shift_L', True)
+        edge('Alt_R', True)
+        edge('d', True)
+        time.sleep(0.15)
+        edge('Shift_L', False)  # retained D action must not become repeatable PanRight
+        run.key('a')           # plain Fn+A moves one cell away from the right edge
+        time.sleep(0.75)       # neither an SDL repeat nor a timer may jump back
+        edge('Alt_R', False)
+        time.sleep(0.4)
+        edge('d', False)
+        state = run.end()
+        assert (state['x'], state['follow']) == (maximum-1, False), state
+        assert (state['cursor_col'], state['cursor_row']) == (21, 22), state
+
+
+def edge_jump_overview():
+    run = Run('edge-overview-auto', options=['--overview'])
+    for key in 'wasd':
+        run.shift_fn(key)
+    state = run.end()
+    assert (state['x'], state['y'], state['follow']) == (0, 0, True), state
+    run = Run('edge-overview-restore')
+    for _ in range(5):
+        run.fn('d')
+    for _ in range(4):
+        run.fn('w')
+    run.fn('u')
+    for key in 'wasd':
+        run.shift_fn(key)
+    run.fn('i')
+    state = run.end()
+    assert (state['columns'], state['rows'], state['x'], state['y'], state['follow']) == (53, 16, 5, 5, False), state
+
+
+def edge_jump_modal_pty():
+    result = output / 'edge-modal-pty.bin'
+    result.unlink(missing_ok=True)
+    script = ('import os,tty,select; tty.setraw(0); '
+              f'f=open({str(result)!r},"wb",buffering=0)\n'
+              'while True:\n'
+              ' if select.select([0],[],[],0.02)[0]: f.write(os.read(0,64))\n')
+    run = Run('edge-modal-pty', ['python3', '-c', script])
+    run.key('a')
+    run.fn('h')
+    for key in 'wasd':
+        run.shift_fn(key)
+    edge('Shift_L', True)
+    edge('Alt_R', True)
+    edge('d', True)
+    run.key('h')  # close help while its blocked D is still held
+    time.sleep(0.65)
+    edge('Shift_L', False)
+    edge('Alt_R', False)
+    edge('d', False)
+    run.key('b')
+    state = run.end()
+    assert result.read_bytes() == b'ab', result.read_bytes()
+    assert (state['x'], state['y'], state['follow'], state['help_visible']) == (0, 0, True, False), state
+
+
+def edge_jump_virtual_keyboard():
+    run = Run('edge-virtual-keyboard')
+    run.click(33, 316)   # virtual Shift latch
+    run.click(33, 365)   # virtual Fn latch
+    run.click(204, 316, hold=0.75)  # D
+    state = run.end()
+    assert (state['x'], state['y'], state['follow']) == (27, 9, False), state
+    assert (state['cursor_col'], state['cursor_row']) == (21, 22), state
+
+
 passed = 0
 for name, function in [('default', default), ('compact exact 53x16 geometry', compact_geometry),
                        ('toggle ignores repeat', toggle_hold),
@@ -689,7 +797,13 @@ for name, function in [('default', default), ('compact exact 53x16 geometry', co
                        ('help Esc close continues into three-second quit in overview', help_esc_hold_quit),
                        ('help Esc close release cancels countdown', help_esc_release_cancel),
                        ('help virtual keypad ignores repeat', help_virtual_keyboard),
-                       ('virtual Esc three-second hold quits', escape_virtual_hold)]:
+                       ('virtual Esc three-second hold quits', escape_virtual_hold),
+                       ('edge jump preserves other axis in compact and large', edge_jump_axes),
+                       ('edge jump enters MAN even at edge', edge_jump_auto_manual),
+                       ('edge jump is press-only and retains keydown ownership', edge_jump_press_ownership),
+                       ('edge jump is inert in overview and preserves saved MAN origin', edge_jump_overview),
+                       ('edge jump help suppression and real PTY isolation', edge_jump_modal_pty),
+                       ('edge jump virtual Shift and Fn keyboard', edge_jump_virtual_keyboard)]:
     if not args.only or args.only in name:
         check(name, function)
         passed += 1

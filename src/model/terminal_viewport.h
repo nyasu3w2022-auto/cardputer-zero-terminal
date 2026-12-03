@@ -3,6 +3,7 @@
 namespace terminal {
 
 enum class ViewportMode { Compact53x16, Large40x12, Overview80x25 };
+enum class ViewportEdge { Top, Left, Bottom, Right };
 
 // Pure viewport policy. No PTY, terminal, drawing, timer or input side effects.
 class Viewport {
@@ -24,6 +25,9 @@ public:
     void zoom_in();
     void zoom_out();
     void pan(int dx, int dy);
+    // Change only the selected axis and enter MAN, even already at the edge.
+    // Like pan, Overview is a no-op preserving follow and the saved MAN origin.
+    void jump_to_edge(ViewportEdge edge);
     void follow_cursor(int col, int row, bool visible = true);
 
 private:

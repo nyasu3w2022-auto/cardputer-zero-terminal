@@ -10,6 +10,7 @@
 
 using terminal::TerminalModel;
 using terminal::Viewport;
+using terminal::ViewportEdge;
 using terminal::ViewportMode;
 
 namespace {
@@ -54,6 +55,66 @@ int main() {
             check(!view.following(), "pan disables follow");
             view.pan(INT_MIN, INT_MIN); position(view, 0, 0);
             view.pan(0, 0); check(!view.following(), "zero pan is still manual");
+        }},
+        {"edge jumps preserve the other axis and enter MAN in movable modes", [] {
+            for (const auto mode : {ViewportMode::Compact53x16, ViewportMode::Large40x12}) {
+                for (const bool initially_following : {false, true}) {
+                    struct Jump { ViewportEdge edge; int x, y; };
+                    Viewport view;
+                    view.set_mode(mode);
+                    const Jump jumps[]{
+                        {ViewportEdge::Top, 10, 0},
+                        {ViewportEdge::Left, 0, 5},
+                        {ViewportEdge::Bottom, 10, TerminalModel::kRows - view.rows()},
+                        {ViewportEdge::Right, TerminalModel::kCols - view.columns(), 5}
+                    };
+                    for (const auto& jump : jumps) {
+                        view.pan(10 - view.x(), 5 - view.y());
+                        if (initially_following) view.toggle_follow();
+                        view.jump_to_edge(jump.edge);
+                        position(view, jump.x, jump.y);
+                        check(!view.following() && view.mode() == mode, "jump enters MAN without zoom");
+                        view.follow_cursor(79, 24);
+                        position(view, jump.x, jump.y);
+                        for (int repeat = 0; repeat < 3; ++repeat) {
+                            view.jump_to_edge(jump.edge);
+                            position(view, jump.x, jump.y);
+                            check(!view.following(), "repeated jump is idempotent MAN");
+                        }
+                        view.toggle_follow();
+                        view.jump_to_edge(jump.edge);
+                        position(view, jump.x, jump.y);
+                        check(!view.following(), "AUTO jump already at edge still enters MAN");
+                    }
+                }
+            }
+        }},
+        {"overview edge jumps preserve AUTO MAN and saved origin", [] {
+            for (const auto return_mode : {ViewportMode::Compact53x16, ViewportMode::Large40x12}) {
+                for (const bool initially_following : {false, true}) {
+                    Viewport view;
+                    view.set_mode(return_mode);
+                    view.pan(20, 8);
+                    if (initially_following) view.toggle_follow();
+                    view.set_mode(ViewportMode::Overview80x25);
+                    for (const auto edge : {ViewportEdge::Top, ViewportEdge::Left,
+                            ViewportEdge::Bottom, ViewportEdge::Right}) {
+                        for (int repeat = 0; repeat < 3; ++repeat) {
+                            view.jump_to_edge(edge);
+                            position(view, 0, 0);
+                            check(view.following() == initially_following &&
+                                  view.mode() == ViewportMode::Overview80x25,
+                                "overview jump preserves mode and follow state");
+                        }
+                    }
+                    // Switching AUTO to MAN only after the no-ops exposes the
+                    // saved origin too, without an automatic cursor follow.
+                    if (initially_following) view.toggle_follow();
+                    view.set_mode(return_mode);
+                    position(view, 20, 8);
+                    check(!view.following(), "overview jumps cannot overwrite saved MAN origin");
+                }
+            }
         }},
         {"manual mode and no implicit resume", [] {
             TerminalModel model;

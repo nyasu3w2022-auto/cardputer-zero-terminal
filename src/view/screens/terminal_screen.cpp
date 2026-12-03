@@ -144,6 +144,7 @@ void TerminalScreen::draw_help(const std::string& version) {
     const std::vector<std::string> lines{
         "ZRTerm " + version,
         "Fn+W/A/S/D  Pan; enter MAN",
+        "Shift+Fn+WASD  Jump to edge",
         "Fn+Q        AUTO / MAN",
         "Fn+I        Larger text",
         "Fn+U        Smaller text",

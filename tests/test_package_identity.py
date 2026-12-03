@@ -146,6 +146,7 @@ class PackageIdentity(unittest.TestCase):
         self.assertIn(b"Fn+I        Larger text", contents)
         self.assertIn(b"Fn+U        Smaller text", contents)
         self.assertIn(b"Esc         Hold 3s to exit", contents)
+        self.assertIn(b"Shift+Fn+WASD  Jump to edge", contents)
 
     def test_07_no_unused_config_or_audio(self):
         self.assertFalse((self.payload / "etc").exists(), "Unused system config was packaged")
@@ -181,6 +182,8 @@ class PackageIdentity(unittest.TestCase):
                          "docs/release-notes-ja.md", "docs/identity-ja.md",
                          "docs/help-overview-preview1-ja.md",
                          "docs/help-overview-preview2-ja.md",
+                         "docs/edge-jump-preview3-ja.md",
+                         "docs/device-confirmation-v1.1~preview2-ja.md",
                          "screenshot/terminal-help.png", "screenshot/terminal-80x25.png",
                          "docs/historical-font-notice-ja.md", identity_log):
             with self.subTest(document=filename):
@@ -188,6 +191,8 @@ class PackageIdentity(unittest.TestCase):
         for filename in ("README.md", "docs/release-notes-ja.md", "docs/identity-ja.md",
                          "docs/help-overview-preview1-ja.md",
                          "docs/help-overview-preview2-ja.md",
+                         "docs/edge-jump-preview3-ja.md",
+                         "docs/device-confirmation-v1.1~preview2-ja.md",
                          "screenshot/terminal-help.png", "screenshot/terminal-80x25.png",
                          identity_log):
             with self.subTest(document_content=filename):

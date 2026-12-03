@@ -1,3 +1,22 @@
+# 1.1~preview3 — 描画問題の診断用に端ジャンプを先行追加（開発版）
+
+現在の開発版は`1.1~preview3`です。2026-12-03、ユーザーから[preview2ガイド](help-overview-preview2-ja.md)の番号付きチェック1・2・3・4はすべてOKとの実機報告を受領しました。対象範囲は[preview2実機確認記録](device-confirmation-v1.1~preview2-ja.md)のとおりで、全キー・性能・長期安定性の保証ではありません。**preview3の実機確認は未確認**です。
+
+同時に、以前から続く「本来右端に表示されるはずの字形が、ときどき左端に現れる」症状が報告されました。Overview 80×25によって明確になったとのことです。**UNRESOLVED（未解決）、原因は不明です。** 行折返しが原因だとは断定しません。ユーザーの依頼どおり、まずShift+Fn+WASDを追加して診断を助け、今回の行折返し修正は行いません。端ジャンプの追加はこの問題の修正ではなく、現行previewが全面的に問題なしという意味でもありません。
+
+- Compact 53×16／Large 40×12で、Shift+Fn+Wは`y=0`・`x`維持、Aは`x=0`・`y`維持、Sは`y=25-viewportrows`・`x`維持、Dは`x=80-viewportcols`・`y`維持です。表示窓だけを端へ移動し、子端末のカーソルは動かしません。
+- Compact／Largeでは、すでに対応する端にいて座標が変わらない場合もMANになります。Overviewでは4方向すべてno-opで、AUTO／MANも変えません。
+- 端ジャンプは押下時のみで長押しリピートしません。通常のFn+WASDは従来どおり1セルパンと長押しリピートを維持します。ヘルプ中は端ジャンプも抑制します。
+- Fn+Hに`Shift+Fn+WASD  Jump to edge`を追加し、ヘルプは版番号込み10行、版番号以外はキー割当だけです。削除済みの仕様説明2行は復活させません。全モード共通8×13 BDF・英語ラベル、表示サイズ・PTY固定80×25、Escの既存動作は維持します。
+
+CMakeの数値版は`1.1`、`APP_RELEASE_VERSION`の既定値とapp-builderの`version`は`1.1~preview3`、revisionは空です。試用パッケージの出力先は[`dist/zrterm_1.1~preview3_arm64.deb`](../dist/zrterm_1.1~preview3_arm64.deb)、ビルド・検証の記録先は[test-logs/identity-v1.1~preview3.log](test-logs/identity-v1.1~preview3.log)です。この文書で新しい成功件数・容量・SHAを断定せず、旧版の値を流用しません。現行の確認依頼は[preview3の端ジャンプガイド](edge-jump-preview3-ja.md)、ビルド例は[README](../README.md)を参照してください。
+
+開発ブランチは引き続き`feature/help-overview-1.1-preview1`、正式版は`1.0`です。mainへの反映、新規GitHub Release・ストア更新は対象外で、正式配布物・提出PR #1094は変更しません。設定・表示サイズの永続保存、角への専用キー割当も今回の対象外です。
+
+**以下のpreview2以前の節は当時の履歴として本文を維持しています。** preview2の「未確認・未受領」は作成時点の状態です。2026-12-03の受領報告は[新しい実機確認記録](device-confirmation-v1.1~preview2-ja.md)を参照してください。既存previewガイドは変更しません。
+
+---
+
 # 1.1~preview2 — ヘルプの非キー割当2行を削除（開発版）
 
 現在の開発版は`1.1~preview2`です。Fn+Hのヘルプから`80x25 / 53x16 / 40x12`と`Bar at 1s; release cancels exit`の2行だけを削除し、版番号を含む9行、版番号以外はキー割当だけにしました。Escの1秒後のバー・3秒長押し終了・途中releaseでの取消、表示サイズ・入力動作は変更しません。

@@ -1,3 +1,29 @@
+# 1.1~preview3 — 現在の開発版の識別名・版数
+
+現在の開発版は`1.1~preview3`、正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**、ランチャー名・パスと手動削除方針は変更しません。開発ブランチ名は`feature/help-overview-1.1-preview1`のままです。mainへの反映、新規GitHub Release・ストア更新、正式配布物と提出PR #1094の変更は対象外です。
+
+```text
+CMake PROJECT_VERSION:   1.1
+APP_RELEASE_VERSION:     1.1~preview3（既定値）
+app-builder version:     1.1~preview3
+APP_DEBIAN_REVISION:      空文字
+DEB:                     zrterm_1.1~preview3_arm64.deb
+Debianの版数:            1.1~preview3
+CLI／画面内ヘルプの版表示: ZRTerm 1.1~preview3
+```
+
+試用パッケージの出力先は[`dist/zrterm_1.1~preview3_arm64.deb`](../dist/zrterm_1.1~preview3_arm64.deb)、ビルド・検証の記録先は[test-logs/identity-v1.1~preview3.log](test-logs/identity-v1.1~preview3.log)です。[READMEのビルド例](../README.md#arm64パッケージと導入)では既存キャッシュにもpreview3と空のrevisionを明示します。Debianの`~`により正式`1.1`より前に並びます。この文書はビルド・検証成功、新しい件数・容量・SHAを断定せず、過去の値を流用しません。
+
+Shift+Fn+WASDによる表示窓の端ジャンプを先行追加します。Compact／LargeでWは`y=0`・`x`維持、Aは`x=0`・`y`維持、Sは`y=25-viewportrows`・`x`維持、Dは`x=80-viewportcols`・`y`維持です。すでに端にいる場合もMANになります。Overviewではno-opでAUTO／MANを維持します。押下時のみでリピートせず、通常のFn+WASDの1セルパンと長押しリピートは維持します。ヘルプ中は端ジャンプも抑制します。ヘルプへ`Shift+Fn+WASD  Jump to edge`を追加し、版番号込み10行、版番号以外はキー割当だけです。削除済みの仕様説明2行は復活させません。
+
+2026-12-03、ユーザーからpreview2ガイドの番号付きチェック1・2・3・4はすべてOKとの報告を受領しました。正確な範囲は[preview2実機確認記録](device-confirmation-v1.1~preview2-ja.md)を参照してください。全キー・性能・長期安定性の保証ではなく、**preview3の実機確認は未確認**です。同時に、以前から続く「右端にあるはずの字形がときどき左端に現れる」症状がOverview 80×25によって明確になったと報告されました。**UNRESOLVED（未解決）、原因は不明**で、今回は行折返しを修正しません。端ジャンプは診断用であり、修正済み・現行previewが全面的に問題なしとは扱いません。
+
+現行の仕様と実機確認依頼は[preview3の端ジャンプガイド](edge-jump-preview3-ja.md)を参照してください。設定・表示サイズの永続保存と角への専用キー割当は今回の対象外です。
+
+**以下のpreview2以前の節は当時の履歴として本文・ハッシュを維持しています。** preview2の「未確認・未受領」は作成時点の状態であり、2026-12-03の受領状態は[新しい実機確認記録](device-confirmation-v1.1~preview2-ja.md)が最新です。既存previewガイドは変更しません。
+
+---
+
 # 1.1~preview2 — 現在の開発版の識別名・版数
 
 現在の開発版は`1.1~preview2`、正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**、ランチャー名・パスと手動削除方針は変更しません。開発ブランチ名は`feature/help-overview-1.1-preview1`のままです。mainへの反映、新規GitHub Release・ストア更新、正式配布物と提出PR #1094の変更は対象外です。
