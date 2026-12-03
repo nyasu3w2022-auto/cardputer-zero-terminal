@@ -1452,6 +1452,271 @@ void modal_escape_quit_and_repeat_ownership() {
     CHECK(cancelled.events.size() == 1); // never leak Esc after timer cancellation
 }
 
+void ordinary_text_fallback_timing_and_release() {
+    for (bool cardputer : {false, true}) {
+        Harness h(cardputer);
+        h.map.set_repeat_timing(450, 60);
+        h.key(KEY_A, 1, 10);
+        h.key(KEY_A, 1, 11); // duplicate down must not restart the delay
+        h.map.advance(459);
+        CHECK(h.events.size() == 1);
+        h.map.advance(460);
+        CHECK(h.events.size() == 2);
+        h.map.advance(460);
+        h.map.advance(100); // neither same-time nor backwards polling repeats
+        h.map.advance(519);
+        CHECK(h.events.size() == 2);
+        h.map.advance(520);
+        h.map.advance(580);
+        CHECK(h.events.size() == 4);
+        for (std::size_t i = 0; i < h.events.size(); ++i) h.text(i, "a");
+        h.key(KEY_A, 0, 640); // queued release wins over a due timer
+        h.map.advance(640);
+        h.key(KEY_A, 2, 641);
+        h.map.advance(10000);
+        CHECK(h.events.size() == 4);
+        h.key(KEY_A, 1, 10010);
+        h.map.advance(10459);
+        CHECK(h.events.size() == 5);
+        h.map.advance(10460);
+        CHECK(h.events.size() == 6);
+        h.text(5, "a");
+    }
+    Harness configured;
+    configured.map.set_repeat_timing(100, 20);
+    configured.key(KEY_1, 1, 10);
+    configured.map.advance(109);
+    CHECK(configured.events.size() == 1);
+    configured.map.advance(110);
+    configured.map.advance(129);
+    CHECK(configured.events.size() == 2);
+    configured.map.advance(130);
+    CHECK(configured.events.size() == 3);
+    for (std::size_t i = 0; i < 3; ++i) configured.text(i, "1");
+}
+
+void ordinary_repeat_single_owner_and_no_catchup() {
+    for (auto code : {KEY_A, KEY_BACKSPACE, KEY_UP}) {
+        const auto verify = [code](const Harness& h) {
+            for (std::size_t i = 0; i < h.events.size(); ++i) {
+                if (code == KEY_A) h.text(i, "a");
+                else h.special(i, code == KEY_BACKSPACE ? VTERM_KEY_BACKSPACE : VTERM_KEY_UP);
+            }
+        };
+        Harness kernel;
+        kernel.key(code, 2, 0); // orphan cannot claim ownership
+        kernel.key(code, 1, 10);
+        kernel.key(code, 2, 300); // kernel wins before the timer deadline
+        kernel.map.advance(460);
+        kernel.map.advance(1000);
+        CHECK(kernel.events.size() == 2);
+        kernel.key(code, 2, 1060);
+        CHECK(kernel.events.size() == 3);
+        kernel.key(code, 0, 1061);
+        kernel.map.advance(5000);
+        CHECK(kernel.events.size() == 3);
+        verify(kernel);
+
+        Harness timer;
+        timer.key(code, 1, 10);
+        timer.map.advance(460); // timer wins this entire hold
+        timer.key(code, 2, 461);
+        CHECK(timer.events.size() == 2);
+        timer.key(code, 2, 520);
+        timer.map.advance(520);
+        CHECK(timer.events.size() == 3);
+        timer.map.advance(5000); // stalled polling emits once, not a burst
+        CHECK(timer.events.size() == 4);
+        timer.map.advance(5000);
+        timer.map.advance(1);
+        timer.map.advance(5059);
+        CHECK(timer.events.size() == 4);
+        timer.map.advance(5060);
+        CHECK(timer.events.size() == 5);
+        timer.key(code, 0, 5061);
+        timer.key(code, 2, 5062);
+        timer.map.advance(10000);
+        CHECK(timer.events.size() == 5);
+        verify(timer);
+    }
+}
+
+void ordinary_special_and_keypad_fallback() {
+    const std::pair<unsigned short, VTermKey> keys[] = {
+        {KEY_BACKSPACE, VTERM_KEY_BACKSPACE}, {KEY_ENTER, VTERM_KEY_ENTER},
+        {KEY_TAB, VTERM_KEY_TAB}, {KEY_UP, VTERM_KEY_UP},
+        {KEY_LEFT, VTERM_KEY_LEFT}, {KEY_DOWN, VTERM_KEY_DOWN}, {KEY_RIGHT, VTERM_KEY_RIGHT},
+        {KEY_HOME, VTERM_KEY_HOME}, {KEY_END, VTERM_KEY_END},
+        {KEY_PAGEUP, VTERM_KEY_PAGEUP}, {KEY_PAGEDOWN, VTERM_KEY_PAGEDOWN},
+        {KEY_DELETE, VTERM_KEY_DEL}, {KEY_INSERT, VTERM_KEY_INS},
+        {KEY_F1, static_cast<VTermKey>(VTERM_KEY_FUNCTION(1))},
+        {KEY_F12, static_cast<VTermKey>(VTERM_KEY_FUNCTION(12))},
+        {KEY_KP7, VTERM_KEY_KP_7}, {KEY_KPENTER, VTERM_KEY_KP_ENTER},
+        {KEY_KPPLUS, VTERM_KEY_KP_PLUS}, {KEY_KPSLASH, VTERM_KEY_KP_DIVIDE}
+    };
+    for (const auto& c : keys) {
+        Harness h(false); // USB keypad keeps libvterm keypad semantics
+        h.key(c.first, 1, 10);
+        h.map.advance(460);
+        h.map.advance(520);
+        CHECK(h.events.size() == 3);
+        for (std::size_t i = 0; i < 3; ++i) h.special(i, c.second);
+        h.key(c.first, 0, 580);
+        h.map.advance(5000);
+        CHECK(h.events.size() == 3);
+    }
+}
+
+void terminal_fallback_captured_layers_and_live_modifiers() {
+    const unsigned short physical[] = {KEY_F, KEY_Z, KEY_X, KEY_C};
+    const unsigned short translated[] = {KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT};
+    const int scans[] = {0x23, 0x32, 0x33, 0x34};
+    const VTermKey expected[] = {VTERM_KEY_UP, VTERM_KEY_LEFT, VTERM_KEY_DOWN, VTERM_KEY_RIGHT};
+    for (int i = 0; i < 4; ++i) {
+        for (int mode = 0; mode < 4; ++mode) {
+            Harness h;
+            const auto code = mode % 2 == 0 ? physical[i] : translated[i];
+            const auto scan = mode < 2 ? -1 : scans[i];
+            h.key(KEY_DVD, 1, 0, 0x42);
+            h.key(code, 1, 10, scan);
+            h.key(KEY_DVD, 0, 20, 0x42);
+            h.map.advance(460);
+            h.key(scan >= 0 ? physical[i] : code, 2, 461, scan);
+            h.map.advance(520);
+            CHECK(h.events.size() == 3);
+            for (std::size_t n = 0; n < 3; ++n) h.special(n, expected[i]);
+            h.key(scan >= 0 ? physical[i] : code, 0, 580, scan);
+            h.map.advance(5000);
+            CHECK(h.events.size() == 3);
+        }
+    }
+    for (const auto& c : sym_cases) {
+        for (int mode = 0; mode < 3; ++mode) {
+            Harness h;
+            const auto code = mode == 2 ? c.base : c.code;
+            const auto scan = mode == 1 ? -1 : c.scan;
+            h.key(KEY_CD, 1, 0, 0x43);
+            h.key(KEY_LEFTSHIFT, 1, 1);
+            h.key(code, 1, 10, scan);
+            h.key(KEY_CD, 0, 20, 0x43);
+            h.map.advance(460);
+            h.key(KEY_LEFTSHIFT, 0, 470);
+            h.key(scan >= 0 ? c.base : code, 2, 520, scan);
+            h.map.advance(520);
+            CHECK(h.events.size() == 3);
+            for (std::size_t n = 0; n < 3; ++n) h.text(n, std::string(1, c.text));
+            h.key(scan >= 0 ? c.base : code, 0, 580, scan);
+            h.map.advance(5000);
+            CHECK(h.events.size() == 3);
+        }
+    }
+    Harness normal;
+    normal.key(KEY_C, 1, 10, 0x34);
+    normal.key(KEY_DVD, 1, 20, 0x42);
+    normal.map.advance(460);
+    normal.text(1, "c"); // a held text key never turns into Fn+C/right
+    normal.key(KEY_DVD, 0, 470, 0x42);
+    normal.key(KEY_LEFTSHIFT, 1, 480);
+    normal.map.advance(520);
+    normal.text(2, "C", VTERM_MOD_SHIFT);
+    normal.key(KEY_LEFTCTRL, 1, 530);
+    normal.key(KEY_RIGHTALT, 1, 540);
+    normal.map.advance(580);
+    normal.text(3, "c", static_cast<VTermModifier>(VTERM_MOD_SHIFT | VTERM_MOD_CTRL | VTERM_MOD_ALT));
+    normal.key(KEY_LEFTSHIFT, 0, 590);
+    normal.key(KEY_LEFTCTRL, 0, 591);
+    normal.key(KEY_RIGHTALT, 0, 592);
+    normal.map.advance(640);
+    normal.text(4, "c");
+    CHECK(normal.events.size() == 5); // modifier holds themselves never repeat
+}
+
+void ordinary_fallback_quarantine_and_release() {
+    for (auto code : {KEY_A, KEY_BACKSPACE, KEY_UP}) {
+        for (int method = 0; method < 4; ++method) {
+            for (bool timer_started : {false, true}) {
+                Harness h;
+                if (method == 3) h.map.set_modal(true); // new modal hold
+                h.key(code, 1, 10);
+                if (timer_started) h.map.advance(460);
+                const std::size_t before = method == 3 ? 0U : (timer_started ? 2U : 1U);
+                CHECK(h.events.size() == before);
+                const auto cancel_time = timer_started ? 461U : 20U;
+                if (method == 0) h.map.synchronize({static_cast<unsigned int>(code)});
+                if (method == 1) h.raw(EV_SYN, SYN_DROPPED, 0, cancel_time);
+                if (method >= 2) h.map.set_modal(true);
+                h.map.advance(1000);
+                if (method == 1) {
+                    h.key(code, 1, 1001);
+                    h.raw(EV_SYN, SYN_REPORT, 0, 1002);
+                    CHECK(h.map.needs_resync());
+                    h.key(code, 2, 1003);
+                    h.map.advance(1100);
+                    h.map.synchronize({static_cast<unsigned int>(code)});
+                }
+                if (method >= 2) h.map.set_modal(false);
+                h.key(code, 1, 1200); // duplicate cannot undo quarantine
+                h.key(code, 2, 1201);
+                h.map.advance(5000);
+                CHECK(h.events.size() == before);
+                h.key(code, 0, 5001);
+                h.key(code, 1, 5010);
+                h.map.advance(5460);
+                CHECK(h.events.size() == before + 2);
+                if (code == KEY_A) h.text(before + 1, "a");
+                else h.special(before + 1, code == KEY_BACKSPACE ? VTERM_KEY_BACKSPACE : VTERM_KEY_UP);
+                h.key(code, 0, 5461);
+                h.map.advance(10000);
+                CHECK(h.events.size() == before + 2);
+            }
+        }
+    }
+}
+
+void ordinary_fallback_callback_cancellation_and_exclusions() {
+    for (int method = 0; method < 4; ++method) {
+        Harness h;
+        h.map.set_callback([&](const TerminalInputEvent& event) {
+            h.events.push_back(event);
+            if (h.events.size() != 3) return; // first due repeat cancels both holds
+            if (method == 0) h.map.clear();
+            if (method == 1) h.map.set_modal(true);
+            if (method == 2) h.map.set_cardputer(false);
+            if (method == 3) h.map.set_callback({});
+        });
+        h.key(KEY_A, 1, 10);
+        h.key(KEY_B, 1, 10);
+        h.map.advance(460);
+        CHECK(h.events.size() == 3); // cancellation prevents the later B callback
+        h.map.advance(10000);
+        CHECK(h.events.size() == 3);
+        h.text(2, "a");
+    }
+    Harness unknown;
+    for (auto code : {KEY_RESERVED, KEY_UNKNOWN, KEY_NEXTSONG, KEY_HELP}) {
+        unknown.key(code, 1, 10);
+        unknown.key(code, 2, 300);
+    }
+    unknown.map.advance(460);
+    unknown.map.advance(5000);
+    CHECK(unknown.events.empty());
+    // Unknown held codes cannot become eligible when Fn activates later.
+    unknown.key(KEY_DVD, 1, 5010);
+    unknown.map.advance(10000);
+    CHECK(unknown.events.empty());
+    Harness escape;
+    escape.key(KEY_LEFTCTRL, 1);
+    escape.key(KEY_ESC, 1, 10); // modified Esc retains kernel-only behavior
+    escape.map.advance(460);
+    CHECK(escape.events.size() == 1);
+    escape.key(KEY_ESC, 2, 500);
+    CHECK(escape.events.size() == 2);
+    escape.map.advance(5000);
+    CHECK(escape.events.size() == 2);
+    escape.special(0, VTERM_KEY_ESCAPE, VTERM_MOD_CTRL);
+    escape.special(1, VTERM_KEY_ESCAPE, VTERM_MOD_CTRL);
+}
+
 void evdev_failure_and_cleanup_without_devices() {
     TerminalEvdevInput input;
     CHECK(!input.active());
@@ -1525,7 +1790,13 @@ int main() {
         {"modal reentrant Fn+H edge ownership", modal_help_close_is_reentrant_and_one_shot},
         {"modal Esc close preserves long hold", modal_plain_escape_closes_but_keeps_hold},
         {"modal Esc/Fn+Esc/hold and repeat ownership", modal_escape_quit_and_repeat_ownership},
-        {"evdev failure cleanup", evdev_failure_and_cleanup_without_devices}
+        {"evdev failure cleanup", evdev_failure_and_cleanup_without_devices},
+        {"ordinary text fallback timing and release", ordinary_text_fallback_timing_and_release},
+        {"ordinary repeat single owner and no catch-up", ordinary_repeat_single_owner_and_no_catchup},
+        {"ordinary special/keypad fallback", ordinary_special_and_keypad_fallback},
+        {"terminal fallback captured layers and live modifiers", terminal_fallback_captured_layers_and_live_modifiers},
+        {"ordinary fallback quarantine and release", ordinary_fallback_quarantine_and_release},
+        {"ordinary fallback callback cancellation and exclusions", ordinary_fallback_callback_cancellation_and_exclusions}
     };
     int passed = 0;
     for (const auto& test : tests) {

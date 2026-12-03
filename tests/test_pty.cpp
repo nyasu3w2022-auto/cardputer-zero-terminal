@@ -1,4 +1,5 @@
 #include "platform/pty_session.h"
+#include "platform/terminal_keymap.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -10,6 +11,7 @@
 #include <fcntl.h>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <pwd.h>
 #include <stdexcept>
 #include <string>
@@ -127,6 +129,26 @@ int child_reader(size_t wanted) {
     if (!write_all(STDOUT_FILENO, "DONE:" + std::to_string(received) + ":" + std::to_string(hash) + "\n")) return 96;
     return 0;
 }
+int child_key_repeat() {
+    struct termios mode{};
+    if (::tcgetattr(STDIN_FILENO, &mode) < 0) return 91;
+    ::cfmakeraw(&mode);
+    if (::tcsetattr(STDIN_FILENO, TCSANOW, &mode) < 0) return 92;
+    if (!write_all(STDOUT_FILENO, "READY:REPEAT\n")) return 93;
+    std::string received;
+    for (;;) {
+        unsigned char byte = 0;
+        const ssize_t count = ::read(STDIN_FILENO, &byte, 1);
+        if (count < 0 && errno == EINTR) continue;
+        if (count != 1) return 94;
+        // FIFO terminator proves there were no hidden bytes after release.
+        if (byte == 0)
+            return write_all(STDOUT_FILENO, "DONE:" + std::to_string(received.size()) + ":" +
+                std::to_string(hash_bytes(received)) + "\n") ? 0 : 95;
+        received += static_cast<char>(byte);
+        if (!write_all(STDOUT_FILENO, "BYTE:" + std::to_string(byte) + "\n")) return 96;
+    }
+}
 int child_output() {
     struct termios mode{};
     if (::tcgetattr(STDIN_FILENO, &mode) < 0) return 91;
@@ -164,6 +186,7 @@ int child_foreground() {
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--child-reader")
         return child_reader(static_cast<size_t>(std::stoull(argv[2])));
+    if (argc == 2 && std::string(argv[1]) == "--child-key-repeat") return child_key_repeat();
     if (argc == 2 && std::string(argv[1]) == "--child-output") return child_output();
     if (argc == 2 && std::string(argv[1]) == "--child-foreground") return child_foreground();
     if (argc == 2 && std::string(argv[1]) == "--child-home") {
@@ -250,6 +273,78 @@ int main(int argc, char** argv) {
             check(session.write("hello ") && session.write("shell\n"), "enqueue shell input");
             const auto output = ready + drain(session);
             check(output.find("REPLY:hello shell") != std::string::npos && session.exit_code() == 0, "shell input reaches PTY");
+        }},
+        {"ordinary key fallback libvterm bytes reach a real raw PTY child", [] {
+            EnvironmentGuard environment;
+            TemporaryHome home;
+            ::setenv("HOME", home.path.c_str(), 1);
+            PtySession session;
+            std::string error;
+            check(session.start({self_path(), "--child-key-repeat"}, error), error);
+            std::string output = wait_until(session, [](const std::string& text) {
+                return text.find("READY:REPEAT\n") != std::string::npos;
+            });
+            std::unique_ptr<VTerm, decltype(&vterm_free)> term(vterm_new(25, 80), &vterm_free);
+            check(term != nullptr, "allocate libvterm keyboard encoder");
+            VTermState* state = vterm_obtain_state(term.get());
+            check(state != nullptr, "initialize libvterm keyboard modes");
+            vterm_state_reset(state, 1);
+            struct Sink { PtySession& session; std::string bytes; bool accepted = true; } sink{session, {}};
+            vterm_output_set_callback(term.get(), [](const char* data, size_t size, void* user) {
+                auto& sink = *static_cast<Sink*>(user);
+                sink.bytes.append(data, size);
+                sink.accepted = sink.session.write(std::string_view(data, size)) && sink.accepted;
+            }, &sink);
+            terminal::TerminalKeymap map([&](const terminal::TerminalInputEvent& event) {
+                if (event.kind == terminal::TerminalInputEvent::Kind::Text) {
+                    for (const unsigned char byte : event.text)
+                        vterm_keyboard_unichar(term.get(), byte, event.modifiers);
+                } else {
+                    check(event.kind == terminal::TerminalInputEvent::Kind::Key, "terminal key event only");
+                    vterm_keyboard_key(term.get(), event.key, event.modifiers);
+                }
+            });
+            map.set_repeat_timing(450, 60);
+            const auto key = [&](unsigned short code, int value, uint64_t time) {
+                input_event event{};
+                event.type = EV_KEY; event.code = code; event.value = value;
+                map.process(event, time); // no EV_KEY value=2 anywhere in this test
+            };
+            key(KEY_A, 1, 10);
+            map.advance(459);
+            check(sink.bytes == "a", "no repeat before configured 450ms delay");
+            map.advance(460);
+            map.advance(520);
+            map.advance(580);
+            check(sink.bytes == "aaaa", "held a produces initial plus three fallback bytes");
+            key(KEY_A, 0, 640);
+            map.advance(640); // drain release before its next due repeat
+            map.advance(5000);
+            check(sink.bytes == "aaaa", "release immediately stops text repeat");
+            output += wait_until(session, [](const std::string& text) {
+                return text == "BYTE:97\nBYTE:97\nBYTE:97\nBYTE:97\n";
+            });
+            key(KEY_BACKSPACE, 1, 5010);
+            map.advance(5460);
+            key(KEY_BACKSPACE, 0, 5520);
+            map.advance(10000);
+            const std::string backspaces(2, '\x7f');
+            check(sink.bytes == "aaaa" + backspaces, "Backspace fallback emits DEL bytes and stops on release");
+            key(KEY_UP, 1, 10010);
+            map.advance(10460);
+            key(KEY_UP, 0, 10520);
+            map.advance(20000);
+            const std::string expected = "aaaa" + backspaces + "\x1b[A\x1b[A";
+            check(sink.accepted && sink.bytes == expected, "arrow fallback emits exactly two CSI up sequences");
+            check(session.write(std::string_view("\0", 1)), "enqueue raw FIFO terminator");
+            output += drain(session);
+            std::string expected_output = "READY:REPEAT\n";
+            for (const unsigned char byte : expected)
+                expected_output += "BYTE:" + std::to_string(byte) + "\n";
+            expected_output += "DONE:" + std::to_string(expected.size()) + ":" +
+                std::to_string(hash_bytes(expected)) + "\n";
+            check(output == expected_output, "child captured exact repeated bytes with no post-release extras");
+            check(session.exit_code() == 0, "raw repeat child exits successfully");
         }},
         {"binary partial writes queued losslessly and queue overflow atomic", [] {
             PtySession session;

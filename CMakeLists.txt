@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.31)
 project(zrterm VERSION 1.1 LANGUAGES C CXX)
 # Debian '~' sorts this device-test preview before the eventual stable 1.1.
-set(APP_RELEASE_VERSION "${PROJECT_VERSION}~preview4" CACHE STRING "Full application and Debian upstream version")
+set(APP_RELEASE_VERSION "${PROJECT_VERSION}~preview5" CACHE STRING "Full application and Debian upstream version")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

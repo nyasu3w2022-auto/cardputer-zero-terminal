@@ -1,3 +1,27 @@
+# 1.1~preview5 — 現在の開発版の識別名・版数
+
+現在の開発版は`1.1~preview5`、正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**と既存の配布識別名を維持します。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新規GitHub Release・ストア更新、正式配布物の変更は対象外です。
+
+```text
+CMake PROJECT_VERSION:   1.1
+APP_RELEASE_VERSION:     1.1~preview5（既定値）
+app-builder version:     1.1~preview5
+APP_DEBIAN_REVISION:      空文字
+DEB:                     zrterm_1.1~preview5_arm64.deb
+Debianの版数:            1.1~preview5
+CLI／画面内ヘルプの版表示: ZRTerm 1.1~preview5
+```
+
+[ARM64 DEB出力先](../dist/zrterm_1.1~preview5_arm64.deb)はGit管理外のローカル`dist/`で、開発タスクの添付を使います。ビルド・検証ログの保存先は[test-logs/identity-v1.1~preview5.log](test-logs/identity-v1.1~preview5.log)です。成果物・テスト結果、容量・SHAは生成・検証後のログと添付を参照し、未確認値を作りません。
+
+preview5は通常入力の長押しリピートを修正します。ユーザーの報告は、シェルで`a`を押し続けても`a`が1つだけ入力されるというものです。通常のテキスト、Backspace、端末カーソルキー、キーパッド、Sym入力にもタイマー補完を適用し、押下ごとにカーネルかタイマーの一方を使って二重送信を防ぎ、解放で停止します。有効なOSのリピート設定は遅延・間隔へ反映します。修飾キー、Fn+I/U/Q/H、Shift+Fn+WASDはリピートせず、Escの初回送信と既存の長押し終了は維持します。ヘルプで抑制した入力はキー解放まで通常入力へ流しません。実機のOS・ドライバーが原因と測定した主張ではなく、生イベントも未収集です。preview5の実機確認は未確認です。[キーリピート確認ガイド](key-repeat-preview5-ja.md)を参照してください。
+
+preview4のRogue右角症状の修正は維持します。2026-12-03にユーザーから当該症状の解消を実機確認したとの報告を受領済みです。ガイド全項目や全サイズの独立確認ではありません。[preview4実機確認記録](device-confirmation-v1.1~preview4-ja.md)。
+
+**以下のpreview4以前の節は当時の本文・版数履歴を保持します。** preview4の旧記述にあるキーリピート状態は当時の記録であり、最新の報告と確認依頼はこのpreview5節と[preview5ガイド](key-repeat-preview5-ja.md)を参照してください。
+
+---
+
 # 1.1~preview4 — 現在の開発版の識別名・版数
 
 現在の開発版は`1.1~preview4`、正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**、ランチャー名・パスと手動削除方針は変更しません。開発ブランチは`feature/help-overview-1.1-preview1`のままで、mainへの反映、新規GitHub Release・ストア更新、正式タグ・DEB・対応ソース・Release・提出PR #1094の変更は対象外です。

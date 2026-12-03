@@ -2,7 +2,7 @@
   "app_name": "ZRTerm",
   "package_name": "zrterm",
   "bin_name": "zrterm",
-  "version": "1.1~preview4",
+  "version": "1.1~preview5",
   "description": "80x25 virtual terminal with AUTO cursor-following and MAN viewport panning",
   "store": {
     "summary": "80x25 terminal with AUTO cursor-following and MAN viewport panning",

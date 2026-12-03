@@ -395,8 +395,9 @@ void TerminalKeymap::process(const input_event& event, std::uint64_t now_ms) {
         // shortcut. Quarantined keys stay inert until a complete release.
         if (!press.down || press.quarantined || (is_modifier(captured_code) && !press.symbol)) return;
         if (press.escape_hold && escape_hold_.held()) return;
-        if (press.local) {
-            if (!press.repeatable || press.repeat_source == RepeatSource::Timer) return;
+        if (press.local && !press.repeatable) return;
+        if (press.repeatable) {
+            if (press.repeat_source == RepeatSource::Timer) return;
             press.repeat_source = RepeatSource::Kernel;
         }
         emit_press(press);
@@ -415,8 +416,15 @@ void TerminalKeymap::process(const input_event& event, std::uint64_t now_ms) {
         return;
     }
     press.local = !press.symbol && local_action(event.code, scan, press.action);
-    press.repeatable = press.local && is_pan(press.action);
     press.terminal_code = terminal_code(event.code, scan);
+    // Internal keyboards may supply only down/up, without kernel repeats.
+    // Apply the same single-owner fallback used by pans to terminal payloads.
+    // Esc keeps its separate hold policy; modifiers and unknown codes do not repeat.
+    press.repeatable = press.local ? is_pan(press.action) :
+        press.terminal_code != KEY_ESC &&
+        (press.symbol || special_key(press.terminal_code) != VTERM_KEY_NONE ||
+         (!cardputer_ && keypad_key(press.terminal_code) != VTERM_KEY_NONE) ||
+         ascii_us(press.terminal_code, false, false) != 0);
     press.next_repeat = now + repeat_delay_;
     press.escape_hold = !press.local && !press.symbol && press.terminal_code == KEY_ESC &&
         modifiers() == VTERM_MOD_NONE && !fn_active() && !sym_active() &&

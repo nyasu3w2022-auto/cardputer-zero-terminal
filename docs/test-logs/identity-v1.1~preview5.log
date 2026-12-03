@@ -1,0 +1,90 @@
+ZRTerm 1.1~preview5 — ordinary terminal key repeat fallback
+Recorded: 2026-12-03 (JST)
+Branch: feature/help-overview-1.1-preview1
+Source baseline: d94d6a8 (preview4 hardware-confirmation documentation)
+
+User report and scope
+The user confirmed the Rogue right-edge issue resolved on hardware in preview4.
+That confirmation is specific to the reported rendering defect, not every guide item.
+The subsequent report is ordinary key repeat: holding a in the shell inputs only one a.
+This is not the intentional one-shot policy for local zoom/help/mode/edge shortcuts.
+Physical hardware evdev traces have not been collected; no OS-driver cause is claimed.
+
+Source correction
+Old terminal_keymap.cpp armed fallback only for local Pan actions.
+Normal text/special/Sym/keypad input accepted kernel value=2 but had no timer fallback.
+Recognized non-Esc terminal payloads now share the Pan fallback and per-hold owner.
+Default delay450ms, period60ms; valid EVIOCGREP timing is used when available.
+Kernel-first suppresses fallback; timer-first suppresses late kernel repeats.
+Release stops repeat; no catch-up bursts after stalled polling.
+Modifiers/unknown codes and local FnI/U/Q/H/ShiftFnWASD remain non-repeating.
+Esc remains outside ordinary fallback; existing first-byte/hold/cancel policies preserved.
+Help/snapshot/SYN_DROPPED quarantine remains active until release.
+No global device repeat settings, input grab policy, fonts, viewport geometry or
+Rogue/libvterm REP correction changed. No persistent settings added.
+
+Identity
+CMake numeric version: 1.1
+APP_RELEASE_VERSION / app-builder / Debian version: 1.1~preview5
+APP_DEBIAN_REVISION: empty
+Expected DEB: dist/zrterm_1.1~preview5_arm64.deb
+Native CLI and ten-line help: ZRTerm 1.1~preview5
+
+Focused regression evidence
+Baseline source/header copied from delivered preview4 source commit456fb5d.
+Original48/48 input groups passed on baseline; all6 new groups fail on baseline.
+Baseline PTY12/13 passed, only added ordinary held-a fallback group failed.
+Fixed54/54 input groups and13/13 PTY groups pass, with3 extra isolated PTY runs.
+Isolated -Wall -Wextra builds produced no warnings/errors.
+Coverage: default/custom timing; text/special/keypad/FnFZXC/Sym; live modifiers;
+release/duplicate/orphan capture; both owner orders; no double/no catch-up;
+modal/snapshot/SYN_DROPPED; callback cancellation; unknown/Esc exclusions.
+New real raw PTY child receives exactly4 a bytes,2 DEL Backspaces and2 CSI Up
+sequences through libvterm keyboard encoding, with no kernel value=2 events.
+Exact byte reports/checksum show no extra input after release.
+
+Full native build and CTest
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview5'
+cmake --build --preset linux-x86-64-dbg -j6
+ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
+Result: build successful; 7/7 suites passed; 10.25 seconds.
+Shared build input54/54 and PTY13/13 passed.
+
+SDL and Japanese regressions
+xvfb-run -a python3 tests/test_simulator.py --output build/simulator-tests-repeat-preview5
+Result:45/45 grouped checks passed, including all-size synthetic REP pixel equivalence.
+xvfb-run -a python3 tests/test_japanese_rendering.py --output build/japanese-rendering-tests-repeat-preview5
+Result:61/61 checks passed. Pillow getdata deprecation warnings, no failed assertions.
+SDL alone is NOT proof of evdev ordinary fallback; dedicated input/PTY tests above cover it.
+
+ARM64 build
+cmake --preset cp0-cross -DBUILD_TESTING=OFF -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview5'
+cmake --build --preset cp0-cross-rel -j6
+Result: ELF64 little-endian AArch64 PIE; interpreter/lib/ld-linux-aarch64.so.1.
+BuildID:8d96be297012f29276af132f4406b7942ae8309a
+
+Delivered preview4 package reproduction
+The actual delivered preview4 ARM64 DEB, not a rebuilt substitute, was run twice
+under qemu-user using private regular-file framebuffer/evdev ioctl/read simulation.
+One KEY_A down/up held952.998ms, no value=2, EVIOCGREP unavailable.
+Real raw PTY child received exactly1 a; first receipt+1.683ms.
+Child stayed alive700.798ms after release with no additional bytes.
+App exit0; native capture/state generated; all harness assertions passed.
+Hook supplies device metadata/events only, not PTY bytes; actual ARM app/PTY executed.
+This reproduces the reported behavior on the delivered artifact with controlled
+absent-kernel-repeat input, not physical TCA8418/Cardputer validation.
+Final preview5 DEB will run through the same harness AFTER CPack; results are
+recorded separately and are not asserted in this pre-packaging log.
+
+Presented output and preservation
+screenshot/terminal-help.png is a new native preview5 capture320x170, visually checked.
+Correctversion, all10lines fit, existing shortcuts retained, removedrows absent.
+Formal1.0 DEB SHA256:69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591
+Formal1.0 source SHA256:d3e081301712a00df421e3018bd29a100cd62eb896fbc3ae16172532177f5356
+Previouspreview4 DEB SHA256:3838982d8c2674ab33511e19b1061969e9988add9370e763123d26babd4154bf
+Old artifacts, guides and frozen logs preserved; no user-save/map/trace data added.
+Main/v1.0/formal release/store submission unchanged; live PR/store state not rechecked.
+
+This log is frozen before CPack. Final package inspection, size/SHA and actual
+preview5 delivered-binary simulated-device checks are recorded separately.
+Preview5 physical hardware acceptance remains pending.

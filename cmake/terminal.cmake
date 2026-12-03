@@ -24,9 +24,10 @@ if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(test_terminal_viewmodel PRIVATE vterm_vendor util)
     add_test(NAME terminal_viewmodel COMMAND test_terminal_viewmodel)
 
-    add_executable(test_pty tests/test_pty.cpp src/platform/pty_session.cpp)
+    add_executable(test_pty tests/test_pty.cpp src/platform/pty_session.cpp
+        src/platform/terminal_keymap.cpp)
     target_include_directories(test_pty PRIVATE src/platform src third_party/libvterm/include)
-    target_link_libraries(test_pty PRIVATE util)
+    target_link_libraries(test_pty PRIVATE vterm_vendor util)
     add_test(NAME pty_session COMMAND test_pty)
     set_tests_properties(pty_session PROPERTIES TIMEOUT 30)
 

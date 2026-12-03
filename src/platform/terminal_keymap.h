@@ -54,7 +54,7 @@ private:
         bool down = false;
         bool quarantined = false;
         bool local = false;
-        bool repeatable = false;
+        bool repeatable = false; // recognized non-Esc terminal payload or local pan
         bool escape_hold = false;
         LocalAction action = LocalAction::ToggleFollow;
         unsigned int terminal_code = KEY_RESERVED;
