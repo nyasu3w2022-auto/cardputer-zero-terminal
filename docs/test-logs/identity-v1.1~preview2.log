@@ -1,0 +1,70 @@
+ZRTerm 1.1~preview2 — help text correction
+Recorded: 2026-12-03 (JST)
+Branch: feature/help-overview-1.1-preview1
+Source baseline: e15d70ed7e7bee7e7ebe881bd91aea98b4e3fce4
+
+Requested change
+Remove the following two non-keybinding rows from on-screen help:
+- 80x25 / 53x16 / 40x12
+- Bar at 1s; release cancels exit
+Help now contains 9 lines: build version and 8 keybinding rows.
+Remaining keybindings, font size and layout spacing are unchanged.
+No zoom, modal input, PTY, viewport, or exit timing behavior changed.
+Esc still shows the countdown after 1 second, exits at 3 seconds,
+and cancels exit on release. Fn+Esc remains immediate.
+No Shift+Fn jumps, persistence, or settings UI added.
+
+Current identity
+CMake numeric version: 1.1
+APP_RELEASE_VERSION: 1.1~preview2
+Metadata / Debian version: 1.1~preview2
+Expected output: dist/zrterm_1.1~preview2_arm64.deb
+
+Host configure/build
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview2'
+cmake --build --preset linux-x86-64-dbg -j6
+Result: successful.
+ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
+Result: 7/7 suites passed; 11.41 seconds.
+Suites: terminal_core, terminal_viewmodel, pty_session, terminal_input,
+bitmap_font, system_font_fallback, terminal_rendering.
+Rendering compares the entire 320x170 help frame with the 9-line oracle
+in all three sizes, so removed rows cannot remain in unused screen space.
+
+SDL / real PTY regression
+xvfb-run -a python3 tests/test_simulator.py --output build/simulator-tests-help-trim-preview2
+Result: 38/38 checks passed.
+Includes help modal input isolation, output continuation, held-key ownership,
+Fn+Esc, Esc close/continued hold/release cancellation and stepped zoom.
+Pillow getdata() deprecation warnings occurred; no assertions failed.
+The standalone 61-check Japanese integration suite was NOT rerun for this
+help-only correction. Its previous preview1 result remains historical only.
+
+ARM64 configure/build
+cmake --preset cp0-cross -DBUILD_TESTING=OFF -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview2'
+cmake --build --preset cp0-cross-rel -j6
+Result: successful; ELF64 AArch64 PIE.
+Interpreter: /lib/ld-linux-aarch64.so.1
+BuildID: 992e6ad69f654c8b2247e0573fe9964aeee497f5
+No ARM executable or hardware run performed here.
+
+Presented output validation
+screenshot/terminal-help.png was recaptured from the actual native desktop
+app built as 1.1~preview2 and visually inspected: 9 lines, both removed rows
+absent, all keybinding text visible; image dimensions 320x170.
+No composited/illustrative help image was substituted.
+The package test additionally checks the actual delivered ARM64 binary for
+absence of both removed strings and presence of remaining zoom/Esc bindings.
+Package test results and final DEB SHA are recorded separately after CPack.
+
+Preserved artifacts
+Formal 1.0 DEB SHA256:
+69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591
+Formal 1.0 source SHA256:
+d3e081301712a00df421e3018bd29a100cd62eb896fbc3ae16172532177f5356
+Previous 1.1~preview1 DEB SHA256:
+64859b8dad2fb92cca9440a0bae8066baf406be994ea2b5a8f807f72e6e9c5fb
+All rechecked unchanged during this correction.
+Main, v1.0 and store submission remain unchanged.
+Current live store/PR status was not checked.
+Preview2 hardware acceptance remains unconfirmed.

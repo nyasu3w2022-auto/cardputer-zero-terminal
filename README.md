@@ -2,7 +2,7 @@
 
 Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template)を基に、libvtermと実際のPTYを使用しています。**固定80列×25行の仮想端末を、Overview 80×25／Compact 53×16／Large 40×12で表示します。**
 
-現在の開発版は**`1.1~preview1`**です。Fn+Hのローカルヘルプと80×25 Overviewを追加しています。起動時は従来どおり53×16です。**このpreviewの実機確認は未実施**で、[変更内容・実機受け入れ手順](docs/help-overview-preview1-ja.md)に沿った確認が必要です。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新しいGitHub Releaseの作成、ストア更新は今回の対象外です。
+現在の開発版は**`1.1~preview2`**です。Fn+Hのローカルヘルプからキー割当ではない2行を削除し、版番号を含む9行に整理しました。80×25 Overview、起動時の53×16、表示サイズ・入力操作は変更しません。ユーザーは従来のヘルプを閲覧済みですが、**preview2の実機確認は未確認で、全項目の実機受け入れ報告も未受領**です。[preview2の変更内容・確認手順](docs/help-overview-preview2-ja.md)を参照してください。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新しいGitHub Releaseの作成、ストア更新は今回の対象外です。
 
 **現行正式版は1.0のまま**です。[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)、v1.0タグ（参照コミット`13576200e1c57b65e41434e1d632d4c146a03292`）、DEB、対応ソース、ストア提出PR #1094は、この開発版では変更しません。2026-11-29の[正式1.0実機確認報告](docs/device-confirmation-v1.0-ja.md)は1.0だけを対象とし、新previewの確認済みを意味しません。
 
@@ -10,7 +10,7 @@ Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[Cardp
 
 ## ダウンロード：開発版と正式版
 
-開発版の試用パッケージは[ARM64 DEB `zrterm_1.1~preview1_arm64.deb`](dist/zrterm_1.1~preview1_arm64.deb)です。これはローカルビルド出力への相対リンクです。`dist/`はGit管理対象外のためGitHub上からは取得できず、今回の配布は開発タスクのDEB添付を使います。新しいGitHub Releaseは作成しません。ビルド・検証の実測値は[同梱ログ](docs/test-logs/identity-v1.1~preview1.log)、最終DEBのSHAはタスク添付の検証記録で確認してください。1.0の成功件数やハッシュをpreviewへ流用しません。
+開発版の試用パッケージは[ARM64 DEB `zrterm_1.1~preview2_arm64.deb`](dist/zrterm_1.1~preview2_arm64.deb)です。これはローカルビルド出力への相対リンクです。`dist/`はGit管理対象外のためGitHub上からは取得できず、今回の配布は開発タスクのDEB添付を使います。新しいGitHub Releaseは作成しません。ビルド・検証の実測値は[同梱ログ](docs/test-logs/identity-v1.1~preview2.log)、最終DEBのSHAはタスク添付の検証記録で確認してください。1.0やpreview1の成功件数・ハッシュをpreview2へ流用しません。
 
 正式1.0はGitHub Releaseから[ARM64 DEB](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/zrterm_1.0_arm64.deb)、[対応ソース](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/zrterm-1.0-src.tar.gz)、[SHA256SUMS](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/SHA256SUMS)を取得できます。ダウンロード先で`sha256sum -c SHA256SUMS`を実行してください。配布ソースの195ファイルはv1.0タグと一致し、正式配布物は再生成しません。1.0同梱文書と版付きログは生成時点の記録です。
 
@@ -34,7 +34,7 @@ Overviewは80×25の全体を表示します。**Overview中のFn+W/A/S/Dは何�
 
 ## キー操作
 
-- **Fn+H**：ローカルヘルプを開閉。ビルド版番号と主なキーを表示します。
+- **Fn+H**：ローカルヘルプを開閉。ビルド版番号を含む9行で、版番号以外はキー割当だけを表示します。
 - **Fn+Q**：AUTO／MAN切替。長押しで繰り返し切り替えません。
 - **Fn+W / A / S / D**：53×16／40×12では上／左／下／右へ1セル手動移動してMANへ切替。長押しリピートあり。Overviewでは無効です。
 - **Fn+I**：文字を拡大（Overview 80×25 → Compact 53×16 → Large 40×12）。**Fn+U**は逆順に縮小します。端で止まり、循環せず、長押しでも1回の押下につき1段階だけです。PTYは80×25のままです。
@@ -92,13 +92,13 @@ sudo apt install bsdgames-nonfree
 
 ## Linuxデスクトップでビルド・検証
 
-C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱しています。CMakeの数値版は`1.1`、ビルド表示・DEB用の`APP_RELEASE_VERSION`の既定値は`1.1~preview1`です。Debianでは`~`により正式`1.1`より前の版として並びます。
+C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱しています。CMakeの数値版は`1.1`、ビルド表示・DEB用の`APP_RELEASE_VERSION`の既定値とapp-builderの`version`は`1.1~preview2`です。Debianでは`~`により正式`1.1`より前の版として並びます。
 
 ```sh
 sudo apt install build-essential ninja-build libpng-dev libjpeg-dev \
   libfmt-dev libsdl2-dev libfreetype-dev zlib1g-dev
 cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm \
-  -DAPP_DISPLAY_NAME=ZRTerm '-DAPP_RELEASE_VERSION=1.1~preview1' \
+  -DAPP_DISPLAY_NAME=ZRTerm '-DAPP_RELEASE_VERSION=1.1~preview2' \
   -DAPP_DEBIAN_REVISION=
 cmake --build --preset linux-x86-64-dbg -j 6
 ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
@@ -123,11 +123,11 @@ xvfb-run -a python3 tests/test_japanese_rendering.py
 ```sh
 sudo apt install crossbuild-essential-arm64 dpkg-dev
 cmake --preset cp0-cross -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm \
-  '-DAPP_RELEASE_VERSION=1.1~preview1' -DAPP_DEBIAN_REVISION=
+  '-DAPP_RELEASE_VERSION=1.1~preview2' -DAPP_DEBIAN_REVISION=
 cmake --build --preset cp0-cross-rel -j 6
 cpack --preset cp0-cross-deb
 # DEBを実機へ転送し、ZRTermと他のfbdevアプリを終了してから：
-sudo apt install ./zrterm_1.1~preview1_arm64.deb
+sudo apt install ./zrterm_1.1~preview2_arm64.deb
 zrterm
 # 必要な場合：
 zrterm --input /dev/input/eventN
@@ -135,7 +135,7 @@ zrterm --large
 zrterm --overview --show-help
 ```
 
-出力先は`dist/zrterm_1.1~preview1_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも上記の版文字列と空の`APP_DEBIAN_REVISION`を明示してください。正式1.0と旧previewの配布物は上書きしません。1.0配布物のバイト一致検査には開発ブランチではなくv1.0のソースを使います。previewの実測検証と実機確認は[専用手順](docs/help-overview-preview1-ja.md)を参照してください。
+出力先は`dist/zrterm_1.1~preview2_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも上記の版文字列と空の`APP_DEBIAN_REVISION`を明示してください。正式1.0と旧previewの配布物は上書きしません。1.0配布物のバイト一致検査には開発ブランチではなくv1.0のソースを使います。preview2の実測検証と実機確認は[専用手順](docs/help-overview-preview2-ja.md)を参照してください。
 
 標準は`/dev/fb0`で、APPLaunchエントリも同梱します。ランチャー名は`ZRTerm`、実行名とDebian名は`zrterm`、アイコンは`/usr/share/APPLaunch/share/images/zrterm.png`、アセットは`/usr/share/zrterm/`です。DRMは`-DAPP_USE_DRM=ON`で別途ビルドする選択肢で、配布DEBはfbdev版です。
 
@@ -153,18 +153,18 @@ zrterm --overview --show-help
 
 ## 制限・文書・ライセンス
 
-IME、スクロールバック、タブ、選択・コピー／貼り付け、設定・表示サイズの永続保存は未対応です。Shift+Fnによる端・角へのジャンプや、角へ移動する専用キー割当も未実装です。永続設定・サイズ保存と角へのキー割当は今後の判断事項で、このpreviewには含めません。`TERM=xterm-256color`として`ncurses-term`に依存しますが、完全なxterm互換性は保証しません。現行の仕様は本書とpreview1の手順を優先し、[初期設計](docs/design-ja.md)、旧表示画像、版付き検証ログは当時の記録として残します。[識別名の整理](docs/identity-ja.md)も参照してください。
+IME、スクロールバック、タブ、選択・コピー／貼り付け、設定・表示サイズの永続保存は未対応です。Shift+Fnによる端・角へのジャンプや、角へ移動する専用キー割当も未実装です。永続設定・サイズ保存と角へのキー割当は今後の判断事項で、このpreviewには含めません。`TERM=xterm-256color`として`ncurses-term`に依存しますが、完全なxterm互換性は保証しません。現行の仕様は本書と[preview2の手順](docs/help-overview-preview2-ja.md)を優先し、共通の詳細確認は[preview1の手順](docs/help-overview-preview1-ja.md)を参照してください。[初期設計](docs/design-ja.md)、旧表示画像、版付き検証ログは当時の記録として残します。[識別名の整理](docs/identity-ja.md)も参照してください。
 
 アプリ、LVGL、libvtermはMIT、端末用X11 BDFはpublic domainです。Templateの著作権表示を維持し、LVGLの全文通知もDEBへ同梱します。詳細は[third_party/README.md](third_party/README.md)と同梱通知を参照してください。旧Phosphorへの全文通知は追補済みです。旧Releaseの23添付資産は公開対象から除外済みで、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。アイコンは本アプリ向けにAI生成した256×256画像です。リポジトリ名とURLは変更しません。
 
 ## English summary
 
-ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Development version **`1.1~preview1`** adds full-grid **Overview 80×25** and local **Fn+H help** alongside Compact 53×16 and Large 40×12. The PTY remains 80×25. Each startup defaults to 53×16 unless explicitly given `--overview` or `--large`; size/settings are not saved. `--show-help` starts with the local help open. CMake's numeric version is `1.1`; `APP_RELEASE_VERSION` defaults to `1.1~preview1`, which Debian sorts before stable `1.1`.
+ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Development version **`1.1~preview2`** removes two non-keybinding rows from local **Fn+H help**, leaving nine lines including the build version; all other lines are keybindings. Full-grid **Overview 80×25**, Compact 53×16 and Large 40×12 are unchanged. The PTY remains 80×25. Each startup defaults to 53×16 unless explicitly given `--overview` or `--large`; size/settings are not saved. `--show-help` starts with the local help open. CMake's numeric version is `1.1`; `APP_RELEASE_VERSION` and app-builder's `version` default to `1.1~preview2`, which Debian sorts before stable `1.1`.
 
 Fn+I enlarges text (80×25 → 53×16 → 40×12); Fn+U reverses it. Each press moves one step, without key-repeat or wrapping at the ends. AUTO follows the terminal cursor; MAN pans without moving it. Fn+Q switches AUTO/MAN. Fn+WASD pans and enters MAN in Compact/Large, but does nothing in Overview and preserves follow state. Leaving Overview in MAN restores the previous position, clamped to the new viewport; AUTO resumes normal cursor following. This is not scrollback. Existing Compact/Large geometry is unchanged. Overview uses 4×6 cells (320×150), a 10-pixel gap, and a 6×10 status band at y=160–169; tiny-text legibility is not guaranteed.
 
 Help always uses bundled 8×13 BDF English labels, independent of system fonts, and shows the build version and keys. Fn+H toggles it. Plain Esc closes help **without sending a byte to the child**; keeping that same Esc held shows the countdown at 1 second and exits at 3 seconds. Releasing cancels exit. Ordinary modal input is suppressed while PTY polling/output continues. Outside help, Esc is sent once immediately and has the same hold-to-exit timer. Fn+Esc always quits immediately. Fn+FZXC sends arrows, Fn+O/P remains F11/F12, and normal Sym/Ctrl+C/Shift+Space input is preserved. Shift+Fn edge jumps and corner bindings are not implemented; persistent settings/size and corner bindings remain future decisions.
 
-The [preview ARM64 DEB](dist/zrterm_1.1~preview1_arm64.deb) is a local repository artifact, **not device-confirmed**. See the [hardware acceptance checklist](docs/help-overview-preview1-ja.md). Work belongs to `feature/help-overview-1.1-preview1`, not main; no new GitHub Release or store update is part of this preview. Stable **1.0** remains in the [v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0), with its tag, DEB and source unchanged. The user's 2026-11-29 device confirmation applies only to 1.0. Store [PR #1094](https://github.com/CardputerZero/packages/pull/1094) is unchanged: the 2026-11-29 record reported it open/unmerged with CI passed, awaiting maintainer review/manual merge; **its current live status was not rechecked for this work**. This is not a claim of store listing or secured share code `ZRTM`.
+The [preview ARM64 DEB](dist/zrterm_1.1~preview2_arm64.deb) is a local repository artifact, **not device-confirmed**. The user has seen the previous help, but a full hardware acceptance report has not been received. See the [preview2 changes and hardware checklist](docs/help-overview-preview2-ja.md). Work belongs to `feature/help-overview-1.1-preview1`, not main; no new GitHub Release or store update is part of this preview. Stable **1.0** remains in the [v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0), with its tag, DEB and source unchanged. The user's 2026-11-29 device confirmation applies only to 1.0. Store [PR #1094](https://github.com/CardputerZero/packages/pull/1094) is unchanged: the 2026-11-29 record reported it open/unmerged with CI passed, awaiting maintainer review/manual merge; **its current live status was not rechecked for this work**. This is not a claim of store listing or secured share code `ZRTM`.
 
 Missing BDF glyphs in terminal content use installed system fonts only; no Japanese font is bundled or downloaded. IME, scrollback, tabs and copy/paste remain unsupported. Rogue is an optional external command (`sudo apt install bsdgames-nonfree`), not a full-compatibility guarantee. Run ZRTerm as an ordinary user with display/input permissions, not as an unintended root shell.

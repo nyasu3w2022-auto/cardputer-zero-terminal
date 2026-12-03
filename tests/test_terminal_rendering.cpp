@@ -185,11 +185,12 @@ void check_overview(terminal::TerminalScreen& screen) {
 
 void check_help(terminal::TerminalScreen& screen) {
     const std::vector<std::string> lines{
-        "ZRTerm 1.1~preview1", "Fn+W/A/S/D  Pan; enter MAN", "Fn+Q        AUTO / MAN",
-        "Fn+I        Larger text", "Fn+U        Smaller text", "80x25 / 53x16 / 40x12",
+        "ZRTerm 1.1~preview2", "Fn+W/A/S/D  Pan; enter MAN", "Fn+Q        AUTO / MAN",
+        "Fn+I        Larger text", "Fn+U        Smaller text",
         "Fn+F/Z/X/C  Terminal arrows", "Esc         Hold 3s to exit",
-        "Bar at 1s; release cancels exit", "Fn+Esc      Exit immediately", "Fn+H / Esc  Close help"
+        "Fn+Esc      Exit immediately", "Fn+H / Esc  Close help"
     };
+    require(lines.size()==9,"Help contains only version and eight keybinding rows");
     std::vector<Image> text_oracles;
     terminal::Viewport large;
     large.set_mode(terminal::ViewportMode::Large40x12);
@@ -208,7 +209,7 @@ void check_help(terminal::TerminalScreen& screen) {
         terminal::TerminalModel model;
         model.feed("\x1b[?25lCHILD CONTENT\x1b[4;7H");
         const auto revision=model.revision();
-        screen.render(model,viewport,true,{},0,true,"1.1~preview1");
+        screen.render(model,viewport,true,{},0,true,"1.1~preview2");
         const auto help=capture(screen);
         Image expected{320,170,std::vector<unsigned char>(320*170*3)};
         for(int y=0;y<170;++y) for(int x=0;x<320;++x) {
@@ -224,13 +225,13 @@ void check_help(terminal::TerminalScreen& screen) {
         require(model.revision()==revision && model.cursor().row==3 && model.cursor().col==6,
                 "Help drawing must not modify terminal cells/cursor");
         model.feed("\x1b[1;1HNEW OUTPUT WHILE HELP OPEN");
-        screen.render(model,viewport,true,{},0,true,"1.1~preview1");
-        equal_crop(capture(screen),0,0,help,0,0,320,170,"Help remains independent of child output");
         screen.render(model,viewport,true,{},0,true,"1.1~preview2");
+        equal_crop(capture(screen),0,0,help,0,0,320,170,"Help remains independent of child output");
+        screen.render(model,viewport,true,{},0,true,"1.1~preview3");
         require(capture(screen).rgb!=help.rgb,"Version is dynamic, not a hardcoded help bitmap");
-        screen.render(model,viewport,true,{},1000,false,"1.1~preview1");
+        screen.render(model,viewport,true,{},1000,false,"1.1~preview2");
         const auto countdown=capture(screen);
-        screen.render(model,viewport,true,{},1000,true,"1.1~preview1");
+        screen.render(model,viewport,true,{},1000,true,"1.1~preview2");
         equal_crop(capture(screen),24,39,countdown,24,39,272,92,"Countdown is on top of help");
         screen.render(model,viewport,true);
         require(capture(screen).rgb!=help.rgb && model.cell(0,0).chars[0]=='N',

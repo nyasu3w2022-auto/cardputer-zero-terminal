@@ -1,3 +1,25 @@
+# 1.1~preview2 — 現在の開発版の識別名・版数
+
+現在の開発版は`1.1~preview2`、正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**、ランチャー名・パスと手動削除方針は変更しません。開発ブランチ名は`feature/help-overview-1.1-preview1`のままです。mainへの反映、新規GitHub Release・ストア更新、正式配布物と提出PR #1094の変更は対象外です。
+
+```text
+CMake PROJECT_VERSION:   1.1
+APP_RELEASE_VERSION:     1.1~preview2（既定値）
+app-builder version:     1.1~preview2
+APP_DEBIAN_REVISION:      空文字
+DEB:                     zrterm_1.1~preview2_arm64.deb
+Debianの版数:            1.1~preview2
+CLI／画面内ヘルプの版表示: ZRTerm 1.1~preview2
+```
+
+試用DEBは[`dist/zrterm_1.1~preview2_arm64.deb`](../dist/zrterm_1.1~preview2_arm64.deb)、実測検証の記録先は[test-logs/identity-v1.1~preview2.log](test-logs/identity-v1.1~preview2.log)です。[READMEのビルド例](../README.md#arm64パッケージと導入)では既存キャッシュにもpreview2と空のrevisionを明示します。Debianの`~`により正式`1.1`より前に並びます。新しい件数・容量・SHAはここで断定せず、過去の値を流用しません。
+
+ヘルプから`80x25 / 53x16 / 40x12`と`Bar at 1s; release cancels exit`の2行を削除し、版番号を含む9行、版番号以外はキー割当だけに整理します。Escの1秒後のバー・3秒終了・途中releaseでの取消と、既存の表示サイズ・入力動作は不変です。ユーザーは従来のヘルプを閲覧済みですが、**preview2の実機確認は未確認で、全項目の実機受け入れ報告も未受領**です。[preview2の短い確認ガイド](help-overview-preview2-ja.md)を参照してください。
+
+**以下のpreview1以前の節は当時の履歴として本文・ハッシュを維持しています。**
+
+---
+
 # 1.1~preview1 — 開発版の識別名・版数
 
 現在の開発版は`1.1~preview1`、現行正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**、ランチャー名・パスと手動削除方針は変更しません。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新規GitHub Release・ストア更新は今回の対象外です。

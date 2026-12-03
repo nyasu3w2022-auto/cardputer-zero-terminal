@@ -1,3 +1,15 @@
+# 1.1~preview2 — ヘルプの非キー割当2行を削除（開発版）
+
+現在の開発版は`1.1~preview2`です。Fn+Hのヘルプから`80x25 / 53x16 / 40x12`と`Bar at 1s; release cancels exit`の2行だけを削除し、版番号を含む9行、版番号以外はキー割当だけにしました。Escの1秒後のバー・3秒長押し終了・途中releaseでの取消、表示サイズ・入力動作は変更しません。
+
+CMakeの数値版は`1.1`のまま、`APP_RELEASE_VERSION`の既定値とapp-builderの`version`は`1.1~preview2`です。試用DEBは[`dist/zrterm_1.1~preview2_arm64.deb`](../dist/zrterm_1.1~preview2_arm64.deb)、実測検証の記録先は[test-logs/identity-v1.1~preview2.log](test-logs/identity-v1.1~preview2.log)です。新しい件数・容量・SHAはこの文書では断定せず、旧版の値を流用しません。
+
+ユーザーは従来のヘルプを閲覧済みですが、**preview2の実機確認は未確認で、全項目の実機受け入れ報告も未受領**です。[preview2の変更内容・確認手順](help-overview-preview2-ja.md)を参照してください。開発ブランチは引き続き`feature/help-overview-1.1-preview1`、正式版は`1.0`です。mainへの反映、新規GitHub Release・ストア更新は対象外で、正式配布物・提出PR #1094は変更しません。
+
+**以下のpreview1以前の節は当時の履歴として本文を維持しています。**
+
+---
+
 # 1.1~preview1 — ローカルヘルプと80×25 Overview（開発版）
 
 正式版は引き続き1.0です。この開発版は`feature/help-overview-1.1-preview1`で扱い、mainへの反映、新規GitHub Release、ストア更新は対象外です。v1.0タグ（参照コミット`13576200e1c57b65e41434e1d632d4c146a03292`）、正式DEBと対応ソース、提出PR #1094は変更しません。**preview1の実機確認は未実施**です。1.0の実機確認報告を新機能の確認として流用しません。

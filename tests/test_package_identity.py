@@ -139,6 +139,13 @@ class PackageIdentity(unittest.TestCase):
         self.assertIn(b"Usage: zrterm [options]", contents)
         self.assertIn(b"hold unmodified ESC for 3 seconds to exit.", contents)
         self.assertIn(b"After 1 second: exit countdown overlay.", contents)
+        self.assertNotIn(b"80x25 / 53x16 / 40x12", contents,
+                         "On-screen help must not contain the removed specification row")
+        self.assertNotIn(b"Bar at 1s; release cancels exit", contents,
+                         "On-screen help must not contain the removed countdown explanation")
+        self.assertIn(b"Fn+I        Larger text", contents)
+        self.assertIn(b"Fn+U        Smaller text", contents)
+        self.assertIn(b"Esc         Hold 3s to exit", contents)
 
     def test_07_no_unused_config_or_audio(self):
         self.assertFalse((self.payload / "etc").exists(), "Unused system config was packaged")
@@ -173,12 +180,14 @@ class PackageIdentity(unittest.TestCase):
                          "third-party-assets-license.txt", "third_party/README.md",
                          "docs/release-notes-ja.md", "docs/identity-ja.md",
                          "docs/help-overview-preview1-ja.md",
+                         "docs/help-overview-preview2-ja.md",
                          "screenshot/terminal-help.png", "screenshot/terminal-80x25.png",
                          "docs/historical-font-notice-ja.md", identity_log):
             with self.subTest(document=filename):
                 self.require_regular_file(self.documents / filename)
         for filename in ("README.md", "docs/release-notes-ja.md", "docs/identity-ja.md",
                          "docs/help-overview-preview1-ja.md",
+                         "docs/help-overview-preview2-ja.md",
                          "screenshot/terminal-help.png", "screenshot/terminal-80x25.png",
                          identity_log):
             with self.subTest(document_content=filename):

@@ -147,10 +147,8 @@ void TerminalScreen::draw_help(const std::string& version) {
         "Fn+Q        AUTO / MAN",
         "Fn+I        Larger text",
         "Fn+U        Smaller text",
-        "80x25 / 53x16 / 40x12",
         "Fn+F/Z/X/C  Terminal arrows",
         "Esc         Hold 3s to exit",
-        "Bar at 1s; release cancels exit",
         "Fn+Esc      Exit immediately",
         "Fn+H / Esc  Close help"
     };
