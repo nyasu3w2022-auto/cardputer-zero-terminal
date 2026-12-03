@@ -760,6 +760,26 @@ def edge_jump_virtual_keyboard():
     assert (state['cursor_col'], state['cursor_row']) == (21, 22), state
 
 
+def rep_right_corner():
+    # Public synthetic fixture only: never copy a user's Rogue save or map.
+    prefix = b'\x1b[?25l\x1b[2J\x1b[12;65H'
+    for mode, options, x in [('compact', [], 27), ('large', ['--large'], 40),
+                             ('overview', ['--overview'], 0)]:
+        frames = []
+        for label, payload in [('rep', b'-\x1b[14b-'), ('literal', b'-' * 16)]:
+            script = f'import os,tty,time; tty.setraw(0); os.write(1,{(prefix + payload)!r}); time.sleep(3)'
+            run = Run('rep-right-corner-' + mode + '-' + label, ['python3', '-c', script], options)
+            if mode != 'overview':
+                run.shift_fn('d')
+            state = run.end()
+            assert (state['x'], state['y']) == (x, 0), state
+            assert (state['cursor_col'], state['cursor_row']) == (79, 11), state
+            with Image.open(run.capture) as image:
+                assert image.size == (320, 170), image.size
+                frames.append(image.convert('RGB').tobytes())
+        assert frames[0] == frames[1], (mode, 'REP corner must match literal output pixel for pixel')
+
+
 passed = 0
 for name, function in [('default', default), ('compact exact 53x16 geometry', compact_geometry),
                        ('toggle ignores repeat', toggle_hold),
@@ -803,7 +823,8 @@ for name, function in [('default', default), ('compact exact 53x16 geometry', co
                        ('edge jump is press-only and retains keydown ownership', edge_jump_press_ownership),
                        ('edge jump is inert in overview and preserves saved MAN origin', edge_jump_overview),
                        ('edge jump help suppression and real PTY isolation', edge_jump_modal_pty),
-                       ('edge jump virtual Shift and Fn keyboard', edge_jump_virtual_keyboard)]:
+                       ('edge jump virtual Shift and Fn keyboard', edge_jump_virtual_keyboard),
+                       ('REP right corner matches literal pixels in all sizes', rep_right_corner)]:
     if not args.only or args.only in name:
         check(name, function)
         passed += 1

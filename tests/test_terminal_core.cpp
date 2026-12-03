@@ -355,6 +355,85 @@ int main() {
             model.feed("\x1b[8;12;40t\x1b[18t");
             check(output == "\x1b[8;25;80t", "application window request cannot resize");
         }},
+        {"REP must not wrap one column early and is chunk independent", [] {
+            // ncurses emits a repeated run followed by its final corner cell.
+            // 1 literal + 14 repeats leave column 80 available for the last '-'.
+            const std::string text = "\x1b[2J\x1b[12;65H-\x1b[14b-";
+            const auto verify = [](TerminalModel& model) {
+                for (int col = 64; col < 80; ++col)
+                    check(model.cell(11, col).chars[0] == '-', "REP corner must remain in the rightmost column");
+                check(model.cell(12, 0).chars[0] == 0, "REP corner must not appear at next line's left edge");
+                cursor(model, 11, 79);
+                model.feed("X");
+                check(model.cell(12, 0).chars[0] == 'X', "a character after the actual last cell must wrap normally");
+            };
+            for (size_t split = 0; split <= text.size(); ++split) {
+                TerminalModel model;
+                model.feed(std::string_view(text).substr(0, split));
+                model.feed(std::string_view(text).substr(split));
+                verify(model);
+            }
+            TerminalModel bytewise;
+            for (const char& byte : text) bytewise.feed(std::string_view(&byte, 1));
+            verify(bytewise);
+        }},
+        {"REP final-row corner does not scroll before the last cell", [] {
+            TerminalModel model;
+            model.feed("TOP\x1b[25;65H-\x1b[14b-");
+            check(model.cell(0, 0).chars[0] == 'T', "final corner alone must not scroll the screen");
+            check(model.cell(24, 79).chars[0] == '-' && model.cell(24, 0).chars[0] == 0,
+                  "final-row corner belongs at column 80, not column 1");
+            cursor(model, 24, 79);
+            model.feed("X");
+            check(model.cell(23, 79).chars[0] == '-' && model.cell(24, 0).chars[0] == 'X',
+                  "normal scrolling happens only on the following printable character");
+        }},
+        {"REP fullwidth run leaves the final two cells available", [] {
+            // Keep libvterm's existing column-distance REP policy; this checks
+            // only delayed wrap after a fitted two-cell glyph, not all wide REP.
+            const std::string text = "\x1b[12;75H日\x1b[2b語";
+            for (size_t split = 0; split <= text.size(); ++split) {
+                TerminalModel model;
+                model.feed(std::string_view(text).substr(0, split));
+                model.feed(std::string_view(text).substr(split));
+                for (int col = 74; col < 78; col += 2)
+                    check(model.cell(11, col).chars[0] == 0x65e5 && model.cell(11, col).width == 2,
+                          "repeated Japanese glyph retains two-cell width");
+                check(model.cell(11, 78).chars[0] == 0x8a9e && model.cell(11, 79).chars[0] == UINT32_MAX,
+                      "final Japanese glyph fits at the right edge rather than wrapping early");
+                check(model.cell(12, 0).chars[0] == 0, "no premature fullwidth wrap");
+            }
+        }},
+        {"REP actual last cell and disabled autowrap retain existing behavior", [] {
+            TerminalModel wrapped;
+            wrapped.feed("\x1b[12;65H-\x1b[15bX");
+            check(wrapped.cell(11, 79).chars[0] == '-' && wrapped.cell(12, 0).chars[0] == 'X',
+                  "REP filling column 80 still arms normal delayed wrap");
+            TerminalModel no_wrap;
+            no_wrap.feed("\x1b[?7l\x1b[12;65H-\x1b[14b-X");
+            check(no_wrap.cell(11, 79).chars[0] == 'X' && no_wrap.cell(12, 0).chars[0] == 0,
+                  "disabled autowrap overwrites the last cell without wrapping");
+            cursor(no_wrap, 11, 79);
+            for (const auto rep : {"\x1b[b", "\x1b[0b", "\x1b[1b"}) {
+                TerminalModel default_count;
+                default_count.feed(std::string("\x1b[12;78H-") + rep + "-");
+                for (int col = 77; col < 80; ++col)
+                    check(default_count.cell(11, col).chars[0] == '-', "default/zero REP repeats once without early wrap");
+                check(default_count.cell(12, 0).chars[0] == 0, "default REP corner stays in its row");
+            }
+            TerminalModel attributes;
+            attributes.feed("\x1b[12;65H-\x1b[14b\x1b[31m-");
+            check(attributes.cell(11, 79).chars[0] == '-' && attributes.cell(12, 0).chars[0] == 0,
+                  "SGR between REP and the corner must not change placement");
+            TerminalModel before_edge;
+            before_edge.feed("\x1b[12;65H-\x1b[13b-X");
+            check(before_edge.cell(11, 78).chars[0] == '-' && before_edge.cell(11, 79).chars[0] == 'X' &&
+                  before_edge.cell(12, 0).chars[0] == 0, "REP before the boundary leaves remaining cells writable");
+            TerminalModel clamped;
+            clamped.feed("\x1b[12;79H-\x1b[1000bX");
+            check(clamped.cell(11, 79).chars[0] == '-' && clamped.cell(12, 0).chars[0] == 'X',
+                  "oversized ASCII REP retains libvterm's bounded row-clamping policy");
+        }},
         {"terminal keys modifiers and application mode", [] {
             TerminalModel model;
             std::string output;

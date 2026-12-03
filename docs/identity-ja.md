@@ -1,3 +1,31 @@
+# 1.1~preview4 — 現在の開発版の識別名・版数
+
+現在の開発版は`1.1~preview4`、正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**、ランチャー名・パスと手動削除方針は変更しません。開発ブランチは`feature/help-overview-1.1-preview1`のままで、mainへの反映、新規GitHub Release・ストア更新、正式タグ・DEB・対応ソース・Release・提出PR #1094の変更は対象外です。
+
+```text
+CMake PROJECT_VERSION:   1.1
+APP_RELEASE_VERSION:     1.1~preview4（既定値）
+app-builder version:     1.1~preview4
+APP_DEBIAN_REVISION:      空文字
+DEB:                     zrterm_1.1~preview4_arm64.deb
+Debianの版数:            1.1~preview4
+CLI／画面内ヘルプの版表示: ZRTerm 1.1~preview4
+```
+
+[ARM64 DEB出力先](../dist/zrterm_1.1~preview4_arm64.deb)はローカルのGit管理外`dist/`で、GitHubの相対リンクからは取得できません。開発タスクの添付を使います。ビルド・検証の記録先は[test-logs/identity-v1.1~preview4.log](test-logs/identity-v1.1~preview4.log)、[READMEのビルド例](../README.md#arm64パッケージと導入)では既存キャッシュにもpreview4と空のrevisionを明示します。Debianの`~`により正式`1.1`より前に並びます。追加スイート・パッケージの成功件数・容量・SHAは実行後の記録で確認し、未実施の結果や旧版の値を流用しません。
+
+**preview4はホスト側の局所修正確認済み・実機未確認です。** vendored libvterm 0.3.3のREP処理は、反復後に次セルを指す`pos.col`へ字形幅を再加算していたため、80列目がまだ空白でも遅延折返しを有効にしていました。`src/state.c`の条件を`if (state->pos.col >= row_width)`へ変更し、既存のREPを行内に制限する方針を維持します。一般的な全角REPや完全な端末適合性を認証する変更ではありません。
+
+公開可能な合成再現`ESC[2J ESC[12;65H '-' ESC[14b '-'`では、修正後はtmux 3.4／XTerm 390と同じ12行65〜80列の16個の`-`になります。コア回帰は修正前26件中23成功・3失敗、修正後26/26成功です。未改変の`bsdgames-nonfree 2.17-9build1`で添付セーブのコピーを復元し、PTY80×25・`TERM=xterm-256color`の実出力を私的領域で再生した結果も、修正前の症状を再現、修正後は参照tmuxと全2,000セルが一致しました。入力分割を変えても同じ画面です。原本は変更・公開せず、マップ本文・実出力バイト列・非公開キャプチャのパスも収録しません。実機の成功とは区別します。
+
+2026-12-03、preview3ガイド案内後にユーザーから「その他の確認項目はOKでした。」と受領しました。[preview3実機確認記録](device-confirmation-v1.1~preview3-ja.md)は端ジャンプ・ヘルプ等の案内に対する報告で、個々の細目を独立に明示確認済みとはしません。Rogueの右角が左端へ出る既知の問題はpreview3では未修正です。preview4の実機確認には流用せず、同じ原本のバックアップと作業用コピーでの復元を含む[preview4確認ガイド](rogue-wrap-preview4-ja.md)を参照してください。
+
+表示サイズ・PTY固定80×25、AUTO／MAN・パン・端ジャンプ、版番号込み10行のヘルプ、Escは維持します。設定・表示サイズの永続保存と角への専用キー割当は追加しません。
+
+**以下のpreview3以前の節は当時の本文・ハッシュをそのまま保持しています。** 旧ガイド・ログの「未確認」は作成時点の状態であり、preview3の2026-12-03の受領状態は[新しい実機確認記録](device-confirmation-v1.1~preview3-ja.md)が最新です。後続の修正・現行の確認依頼は上記preview4の節とガイドを優先してください。
+
+---
+
 # 1.1~preview3 — 現在の開発版の識別名・版数
 
 現在の開発版は`1.1~preview3`、正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**、ランチャー名・パスと手動削除方針は変更しません。開発ブランチ名は`feature/help-overview-1.1-preview1`のままです。mainへの反映、新規GitHub Release・ストア更新、正式配布物と提出PR #1094の変更は対象外です。

@@ -37,7 +37,7 @@
 #define APP_KEY_INPUT_DEVICE ""
 #endif
 #ifndef APP_VERSION
-#define APP_VERSION "1.1~preview3"
+#define APP_VERSION "1.1~preview4"
 #endif
 
 namespace app {

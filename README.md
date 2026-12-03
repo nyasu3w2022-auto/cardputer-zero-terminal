@@ -2,9 +2,11 @@
 
 Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template)を基に、libvtermと実際のPTYを使用しています。**固定80列×25行の仮想端末を、Overview 80×25／Compact 53×16／Large 40×12で表示します。**
 
-現在の開発版は**`1.1~preview3`**です。診断を助けるためShift+Fn+WASDの表示窓の端ジャンプを先行追加し、Fn+Hのヘルプは新しいキー割当行を含め版番号込み10行になります。仕様説明行は復活させません。**preview3の実機確認は未確認**です。[preview3の変更内容・確認手順](docs/edge-jump-preview3-ja.md)を参照してください。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新しいGitHub Releaseの作成、ストア更新は今回の対象外です。
+現在の開発版は**`1.1~preview4`**です。Rogueの右端の字形が左端へ出る症状について、libvtermのCSI REP後の早すぎる折返しをホストで再現し、局所修正を確認しました。**preview4の実機確認は未確認**です。[修正範囲・同じセーブを使う実機確認手順](docs/rogue-wrap-preview4-ja.md)を参照してください。Shift+Fn+WASDの端ジャンプと版番号込み10行のヘルプは維持します。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新しいGitHub Releaseの作成、ストア更新は対象外です。
 
-2026-12-03、ユーザーから[preview2ガイド](docs/help-overview-preview2-ja.md)の**番号付きチェック1・2・3・4はすべてOK**との実機報告を受領しました。対象範囲は[preview2実機確認記録](docs/device-confirmation-v1.1~preview2-ja.md)のとおりで、全キー・性能・長期安定性の保証でもpreview3の確認済み結果でもありません。同時に、**以前から本来右端にあるはずの字形がときどき左端に現れ、Overview 80×25で明確になった**という報告を受領しました。**UNRESOLVED（未解決）、原因は不明です。** ユーザーの依頼どおりまず端ジャンプを追加し、今回は行折返しの修正を行いません。端ジャンプの追加は描画問題の修正ではなく、現行previewが全面的に問題なしとは扱いません。
+2026-12-03、[preview2の番号付きチェック1〜4はすべてOK](docs/device-confirmation-v1.1~preview2-ja.md)との報告に続き、preview3ガイド案内後にユーザーから**「その他の確認項目はOKでした。」**と受領しました。[preview3実機確認記録](docs/device-confirmation-v1.1~preview3-ja.md)は端ジャンプ・ヘルプ等の案内に対するユーザー報告で、各細目の独立確認や全キー・性能・長期安定性の保証ではありません。以前から続くRogueの右角問題はpreview3では未修正です。同じCardputerへSSH接続した場合は正常との報告も受領しました。
+
+添付セーブのコピーを未改変の`bsdgames-nonfree 2.17-9build1`で復元し、実出力を私的領域で再生しました。修正前の症状を再現、修正後は参照tmuxと80×25の全2,000セルが一致し、入力分割を変えても同じ画面です。原本は変更・公開していません。ホストのコア回帰は修正前26件中23成功・3失敗、修正後26/26成功です。これは当該早期折返しのホスト検証であり、preview4の実機受け入れや一般的な全角REP・完全な端末適合性の認証ではありません。
 
 **現行正式版は1.0のまま**です。[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)、v1.0タグ（参照コミット`13576200e1c57b65e41434e1d632d4c146a03292`）、DEB、対応ソース、ストア提出PR #1094は、この開発版では変更しません。2026-11-29の[正式1.0実機確認報告](docs/device-confirmation-v1.0-ja.md)は1.0だけを対象とし、新previewの確認済みを意味しません。
 
@@ -12,7 +14,7 @@ Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[Cardp
 
 ## ダウンロード：開発版と正式版
 
-開発版の試用パッケージの出力先は[ARM64 DEB `zrterm_1.1~preview3_arm64.deb`](dist/zrterm_1.1~preview3_arm64.deb)です。これはローカルビルド出力への相対リンクです。`dist/`はGit管理対象外のためGitHub上からは取得できず、今回の配布は開発タスクのDEB添付を使います。新しいGitHub Releaseは作成しません。ビルド・検証の記録先は[版付きログ](docs/test-logs/identity-v1.1~preview3.log)です。この文書は新しい成功件数・容量・SHAを断定せず、実際の生成後の検証記録とタスク添付で確認します。1.0や旧previewの成功件数・ハッシュをpreview3へ流用しません。
+開発版の試用パッケージの出力先は[ARM64 DEB `zrterm_1.1~preview4_arm64.deb`](dist/zrterm_1.1~preview4_arm64.deb)です。これはローカルビルド出力への相対リンクです。`dist/`はGit管理対象外のためGitHub上からは取得できず、今回の配布は開発タスクのDEB添付を使います。新しいGitHub Releaseは作成しません。ビルド・検証の記録先は[preview4版付きログ](docs/test-logs/identity-v1.1~preview4.log)です。追加スイート・パッケージの結果、容量・SHAは実際の生成後の検証記録とタスク添付で確認し、未実施の成功や旧版の値を流用しません。
 
 正式1.0はGitHub Releaseから[ARM64 DEB](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/zrterm_1.0_arm64.deb)、[対応ソース](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/zrterm-1.0-src.tar.gz)、[SHA256SUMS](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.0/SHA256SUMS)を取得できます。ダウンロード先で`sha256sum -c SHA256SUMS`を実行してください。配布ソースの195ファイルはv1.0タグと一致し、正式配布物は再生成しません。1.0同梱文書と版付きログは生成時点の記録です。
 
@@ -67,7 +69,7 @@ Ctrl/Alt/Shift付きEscは長押し終了を開始しません。途中の修飾
 | Compact 53×16（標準） | 6×10 BDF | 318×160 px、左右1 pxの余白 | 6×10 BDF、y=160…169 |
 | Large 40×12 | 8×13 BDF | 320×156 px | 8×13 BDF、y=157…169 |
 
-53×16／40×12の既存の描画寸法は変更しません。Overviewは配置や色、画面全体を確認するための小さい表示で、**細かい文字の可読性は保証しません**。全角は2セルで、表示窓の端ではクリップし、端末の折返し位置は固定80列という仕様を維持します。ただし右端の字形が左端に現れる報告は未解決であり、描画の正しさや行折返し修正済みを保証する記述ではありません。
+53×16／40×12の既存の描画寸法は変更しません。Overviewは配置や色、画面全体を確認するための小さい表示で、**細かい文字の可読性は保証しません**。全角は2セルで、表示窓の端ではクリップし、端末の折返し位置は固定80列です。preview4はREP後の早すぎる折返しだけを局所修正し、既存のREPを行内に制限する方針を維持します。一般的な全角REP、すべての描画や端末適合性を保証せず、実機での右角の確認は未確認です。
 
 ヘルプは全モード共通の**8×13 BDF**で表示します。英語ラベルだけを使い、システム日本語フォントの有無に依存しません。
 
@@ -97,13 +99,13 @@ sudo apt install bsdgames-nonfree
 
 ## Linuxデスクトップでビルド・検証
 
-C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱しています。CMakeの数値版は`1.1`、ビルド表示・DEB用の`APP_RELEASE_VERSION`の既定値とapp-builderの`version`は`1.1~preview3`です。Debianでは`~`により正式`1.1`より前の版として並びます。
+C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱しています。CMakeの数値版は`1.1`、ビルド表示・DEB用の`APP_RELEASE_VERSION`の既定値とapp-builderの`version`は`1.1~preview4`です。Debianでは`~`により正式`1.1`より前の版として並びます。
 
 ```sh
 sudo apt install build-essential ninja-build libpng-dev libjpeg-dev \
   libfmt-dev libsdl2-dev libfreetype-dev zlib1g-dev
 cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm \
-  -DAPP_DISPLAY_NAME=ZRTerm '-DAPP_RELEASE_VERSION=1.1~preview3' \
+  -DAPP_DISPLAY_NAME=ZRTerm '-DAPP_RELEASE_VERSION=1.1~preview4' \
   -DAPP_DEBIAN_REVISION=
 cmake --build --preset linux-x86-64-dbg -j 6
 ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
@@ -128,11 +130,11 @@ xvfb-run -a python3 tests/test_japanese_rendering.py
 ```sh
 sudo apt install crossbuild-essential-arm64 dpkg-dev
 cmake --preset cp0-cross -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm \
-  '-DAPP_RELEASE_VERSION=1.1~preview3' -DAPP_DEBIAN_REVISION=
+  '-DAPP_RELEASE_VERSION=1.1~preview4' -DAPP_DEBIAN_REVISION=
 cmake --build --preset cp0-cross-rel -j 6
 cpack --preset cp0-cross-deb
 # DEBを実機へ転送し、ZRTermと他のfbdevアプリを終了してから：
-sudo apt install ./zrterm_1.1~preview3_arm64.deb
+sudo apt install ./zrterm_1.1~preview4_arm64.deb
 zrterm
 # 必要な場合：
 zrterm --input /dev/input/eventN
@@ -140,7 +142,7 @@ zrterm --large
 zrterm --overview --show-help
 ```
 
-出力先は`dist/zrterm_1.1~preview3_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも上記の版文字列と空の`APP_DEBIAN_REVISION`を明示してください。正式1.0と旧previewの配布物は上書きしません。1.0配布物のバイト一致検査には開発ブランチではなくv1.0のソースを使います。preview3の検証記録先と実機確認依頼は[専用手順](docs/edge-jump-preview3-ja.md)を参照してください。
+出力先は`dist/zrterm_1.1~preview4_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも上記の版文字列と空の`APP_DEBIAN_REVISION`を明示してください。正式1.0と旧previewの配布物は上書きしません。1.0配布物のバイト一致検査には開発ブランチではなくv1.0のソースを使います。preview4の検証記録先と実機確認依頼は[専用手順](docs/rogue-wrap-preview4-ja.md)を参照してください。Rogueの比較は同じセーブ原本を先にバックアップし、各復元に作業用コピーを使います。原本を直接渡すと復元時に消費・削除される場合があります。
 
 標準は`/dev/fb0`で、APPLaunchエントリも同梱します。ランチャー名は`ZRTerm`、実行名とDebian名は`zrterm`、アイコンは`/usr/share/APPLaunch/share/images/zrterm.png`、アセットは`/usr/share/zrterm/`です。DRMは`-DAPP_USE_DRM=ON`で別途ビルドする選択肢で、配布DEBはfbdev版です。
 
@@ -158,20 +160,22 @@ zrterm --overview --show-help
 
 ## 制限・文書・ライセンス
 
-IME、スクロールバック、タブ、選択・コピー／貼り付け、設定・表示サイズの永続保存は未対応です。Shift+Fn+WASDは片軸の端ジャンプで、角へ移動する専用キー割当はありません。永続設定・サイズ保存と角へのキー割当は今後の判断事項で、このpreviewには含めません。右端の字形が左端に現れる描画問題は未解決・原因不明で、今回は行折返し修正を行いません。`TERM=xterm-256color`として`ncurses-term`に依存しますが、完全なxterm互換性は保証しません。現行の仕様は本書と[preview3の手順](docs/edge-jump-preview3-ja.md)を優先し、共通の詳細確認は[preview1の手順](docs/help-overview-preview1-ja.md)を参照してください。preview2の2026-12-03の受領報告は[実機確認記録](docs/device-confirmation-v1.1~preview2-ja.md)に記載し、既存previewガイドの「未確認」は作成時点の履歴として保持します。[初期設計](docs/design-ja.md)、旧表示画像、版付き検証ログは当時の記録として残します。[識別名の整理](docs/identity-ja.md)も参照してください。
+IME、スクロールバック、タブ、選択・コピー／貼り付け、設定・表示サイズの永続保存は未対応です。Shift+Fn+WASDは片軸の端ジャンプで、角へ移動する専用キー割当はありません。永続設定・サイズ保存と角へのキー割当は今後の判断事項で、このpreviewには含めません。REPの早期折返しはホスト側で局所修正確認済みですが、preview4の実機確認は未確認です。`TERM=xterm-256color`として`ncurses-term`に依存し、一般的な全角REPや完全なxterm互換性は保証しません。
+
+現行の仕様・確認依頼は本書と[preview4の手順](docs/rogue-wrap-preview4-ja.md)を優先し、共通の詳細確認は[preview1の手順](docs/help-overview-preview1-ja.md)を参照してください。2026-12-03の受領報告は[preview2実機確認記録](docs/device-confirmation-v1.1~preview2-ja.md)と[preview3実機確認記録](docs/device-confirmation-v1.1~preview3-ja.md)に記載します。旧[preview3ガイド](docs/edge-jump-preview3-ja.md)を含む既存ガイドの「未確認」は作成時点の履歴として保持し、最新の受領状態は新しい記録を参照してください。[初期設計](docs/design-ja.md)、旧表示画像、版付き検証ログは当時の記録として残します。[識別名の整理](docs/identity-ja.md)も参照してください。
 
 アプリ、LVGL、libvtermはMIT、端末用X11 BDFはpublic domainです。Templateの著作権表示を維持し、LVGLの全文通知もDEBへ同梱します。詳細は[third_party/README.md](third_party/README.md)と同梱通知を参照してください。旧Phosphorへの全文通知は追補済みです。旧Releaseの23添付資産は公開対象から除外済みで、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。アイコンは本アプリ向けにAI生成した256×256画像です。リポジトリ名とURLは変更しません。
 
 ## English summary
 
-ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Development version **`1.1~preview3`** adds **Shift+Fn+WASD edge jumps first to aid diagnosis**. Local Fn+H help adds `Shift+Fn+WASD  Jump to edge`, making ten lines including the build version; all other lines are keybindings, with no specification rows restored. Full-grid Overview 80×25, Compact 53×16 and Large 40×12 are unchanged. The PTY remains 80×25. Each startup defaults to 53×16 unless explicitly given `--overview` or `--large`; size/settings are not saved. `--show-help` starts with the local help open. CMake's numeric version is `1.1`; `APP_RELEASE_VERSION` and app-builder's `version` default to `1.1~preview3`, which Debian sorts before stable `1.1`.
+ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Development version **`1.1~preview4`** fixes an early delayed-wrap decision after CSI REP in vendored libvterm 0.3.3. Its updated column already points past the repeated glyph; the wrap test must not add the glyph width again. Existing bounded row-clamping for REP is preserved, not redesigned. Host verification passed for this defect; **preview4 is not device-confirmed**, and general wide-character REP or complete terminal conformance is not certified. Shift+Fn+WASD edge jumps and ten-line Fn+H help are retained. Overview 80×25, Compact 53×16 and Large 40×12 are unchanged; the PTY remains 80×25. Each startup defaults to 53×16 unless given `--overview` or `--large`; size/settings are not saved. CMake's numeric version is `1.1`; `APP_RELEASE_VERSION` and app-builder's `version` default to `1.1~preview4`, sorted before stable `1.1` by Debian.
 
 Fn+I enlarges text (80×25 → 53×16 → 40×12); Fn+U reverses it. Each press moves one step, without key-repeat or wrapping at the ends. AUTO follows the terminal cursor; MAN pans without moving it. Fn+Q switches AUTO/MAN. Normal Fn+WASD pans one cell with repeat and enters MAN in Compact/Large. Shift+Fn+W sets `y=0` while preserving `x`; A sets `x=0` while preserving `y`; S sets `y=25-viewportrows` while preserving `x`; D sets `x=80-viewportcols` while preserving `y`. Here `x`/`y` are the zero-based viewport origin. Edge jumps are press-only, do not repeat, and enter MAN even when already at that edge. In Overview, both normal pans and edge jumps are no-ops and preserve AUTO/MAN. Leaving Overview in MAN restores the previous position, clamped to the new viewport; AUTO resumes normal cursor following. This is not scrollback. Existing Compact/Large geometry is unchanged. Overview uses 4×6 cells (320×150), a 10-pixel gap, and a 6×10 status band at y=160–169; tiny-text legibility is not guaranteed.
 
 Help always uses bundled 8×13 BDF English labels, independent of system fonts. Fn+H toggles it. Plain Esc closes help **without sending a byte to the child**; keeping that same Esc held shows the countdown at 1 second and exits at 3 seconds. Releasing cancels exit. Ordinary modal input, including edge jumps, is suppressed while PTY polling/output continues. Outside help, Esc is sent once immediately and has the same hold-to-exit timer. Fn+Esc always quits immediately. Fn+FZXC sends arrows, Fn+O/P remains F11/F12, and normal Sym/Ctrl+C/Shift+Space input is preserved. Persistent settings/size and dedicated corner bindings remain future decisions, outside this preview.
 
-On **2026-12-03**, the user reported that **numbered checks 1, 2, 3 and 4** in the [preview2 guide](docs/help-overview-preview2-ja.md) were all OK. The exact scope is recorded in the [preview2 device report](docs/device-confirmation-v1.1~preview2-ja.md); this is a user report, not an all-key, performance or long-term-stability guarantee. The user also reported a longstanding issue where a glyph expected at the right edge sometimes appears at the left; Overview 80×25 made it clear. **UNRESOLVED; cause unknown.** No line-wrap fix is included now. Edge jumps are a diagnostic aid, not a rendering fix; neither preview is claimed to be fully issue-free.
+On **2026-12-03**, the user reported that numbered preview2 checks 1–4 were all OK, then reported “the other checks were OK” after the preview3 edge-jump/help guide. See the [preview2 report](docs/device-confirmation-v1.1~preview2-ja.md) and [preview3 report](docs/device-confirmation-v1.1~preview3-ja.md). This does not independently confirm every subtest or imply all-key, performance or long-term-stability coverage. The longstanding Rogue corner issue remained unfixed in preview3; the user also reported normal output over SSH to the same Cardputer. Using a copy of the supplied save and unmodified `bsdgames-nonfree 2.17-9build1`, private host replay reproduced the old defect; the fixed grid matched reference tmux in all 2,000 cells, including varied input chunking. The original save is unchanged and neither the save nor its map/raw output is published. This is not preview4 hardware acceptance.
 
-The [preview3 ARM64 DEB output](dist/zrterm_1.1~preview3_arm64.deb) is a local repository artifact, **not device-confirmed**. The build/test log destination is [identity-v1.1~preview3.log](docs/test-logs/identity-v1.1~preview3.log); no new test totals, sizes or hashes are asserted here. See the [active preview3 hardware checklist](docs/edge-jump-preview3-ja.md). Work belongs to `feature/help-overview-1.1-preview1`, not main; no new GitHub Release or store update is part of this preview. Stable **1.0** remains in the [v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0), with its tag, DEB and source unchanged. The user's 2026-11-29 device confirmation applies only to 1.0. Store [PR #1094](https://github.com/CardputerZero/packages/pull/1094) is unchanged: the 2026-11-29 record reported it open/unmerged with CI passed, awaiting maintainer review/manual merge; **its current live status was not rechecked for this work**. This is not a claim of store listing or secured share code `ZRTM`.
+The [preview4 ARM64 DEB output](dist/zrterm_1.1~preview4_arm64.deb) is a local Git-ignored artifact; use the development task's attachment, not the GitHub relative link. The build/test log destination is [identity-v1.1~preview4.log](docs/test-logs/identity-v1.1~preview4.log); additional suite/package results, sizes and hashes must come from completed verification, not old versions. See the [active preview4 hardware checklist](docs/rogue-wrap-preview4-ja.md): back up the **same original save** before restoring a working copy, since Rogue may consume a restored save. Work belongs to `feature/help-overview-1.1-preview1`, not main; no new GitHub Release or store update is included. Stable **1.0** remains in the [v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0), with its tag, DEB and source unchanged. The user's 2026-11-29 device confirmation applies only to 1.0. Store [PR #1094](https://github.com/CardputerZero/packages/pull/1094) is unchanged: the 2026-11-29 record reported it open/unmerged with CI passed, awaiting maintainer review/manual merge; **its current live status was not rechecked for this work**. This is not a claim of store listing or secured share code `ZRTM`.
 
 Missing BDF glyphs in terminal content use installed system fonts only; no Japanese font is bundled or downloaded. IME, scrollback, tabs and copy/paste remain unsupported. Rogue is an optional external command (`sudo apt install bsdgames-nonfree`), not a full-compatibility guarantee. Run ZRTerm as an ordinary user with display/input permissions, not as an unintended root shell.

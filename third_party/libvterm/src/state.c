@@ -1238,7 +1238,9 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
       putglyph(state, state->combine_chars, state->combine_width, state->pos);
       state->pos.col += state->combine_width;
     }
-    if (state->pos.col + state->combine_width >= row_width) {
+    // pos.col already points past the glyph just repeated. Adding its width
+    // again would arm delayed wrap while the rightmost cell is still blank.
+    if (state->pos.col >= row_width) {
       if (state->mode.autowrap) {
         state->at_phantom = 1;
         cancel_phantom = 0;

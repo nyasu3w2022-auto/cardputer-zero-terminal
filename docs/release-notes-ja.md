@@ -1,3 +1,22 @@
+# 1.1~preview4 — Rogue右端の早すぎるREP折返しを修正（開発版）
+
+現在の開発版は`1.1~preview4`です。**ホストで原因を再現・局所修正を確認し、preview4の実機確認は未確認**です。2026-12-03、preview3ガイドの案内後にユーザーから「その他の確認項目はOKでした。」と受領しました。端ジャンプ・ヘルプ等の案内に対する報告で、個々の細目の独立確認やpreview4の実機受け入れへは展開しません。[preview3実機確認記録](device-confirmation-v1.1~preview3-ja.md)を参照してください。Rogueの右角が左端へ出る既知の問題はpreview3では未修正で、同じCardputerへSSH接続した場合は正常とのユーザー報告も受領しました。
+
+ユーザー提供セーブのコピーを未改変の`bsdgames-nonfree 2.17-9build1`で復元しました。PTY80×25・`TERM=xterm-256color`の実出力にCSI REP後の最後のリテラル`-`があり、80列目で終わる並びでした。私的領域での実出力再生で修正前の症状を再現し、修正後は参照tmuxと80×25の全2,000セルが一致、入力分割を変えても同じ画面でした。セーブ原本は変更・公開せず、マップ本文・実出力バイト列・非公開キャプチャのパスも収録しません。このホスト照合を実機の成功とは扱いません。
+
+- 公開可能な最小合成再現は`ESC[2J ESC[12;65H '-' ESC[14b '-'`です。修正前は12行65〜79列の15個の`-`の後、80列目を空白のまま最後の`-`が13行1列目へ出ます。tmux 3.4／XTerm 390と修正後は12行65〜80列の16個です（行・列は1始まり）。
+- vendored libvterm 0.3.3の`src/state.c`でREP後の`pos.col`はすでに次セルを指しているため、遅延折返し判定の幅の再加算を除き、条件を`if (state->pos.col >= row_width)`とします。理由をコメントで残し、既存のREPを行内に制限する方針は維持します。RogueやPTYバイト列は改変せず、REP全体を再設計しません。
+- ホストのコア回帰は修正前26件中23成功・3失敗、修正後26/26成功です。証明範囲はこの早すぎる折返しで、一般的な全角REPや完全な端末適合性は認証しません。追加スイート・パッケージの結果は実行後の版付きログを参照し、未実施の成功件数・容量・SHAは記載しません。
+- Shift+Fn+WASDの端ジャンプ、版番号込み10行のヘルプ、Overview 80×25／Compact 53×16／Large 40×12、PTY固定80×25、通常折返し・AUTO／MAN・Escは維持します。無関係な広範囲の修正は含めません。
+
+CMakeの数値版は`1.1`、`APP_RELEASE_VERSION`の既定値とapp-builderの`version`は`1.1~preview4`、revisionは空です。[ARM64 DEB出力先](../dist/zrterm_1.1~preview4_arm64.deb)はGit管理外のローカル`dist/`で、配布は開発タスクのDEB添付を使います。ビルド・検証の記録先は[test-logs/identity-v1.1~preview4.log](test-logs/identity-v1.1~preview4.log)です。同じセーブ原本を先にバックアップし、作業用コピーを実機で復元する[preview4の確認ガイド](rogue-wrap-preview4-ja.md)を参照してください。Rogueが復元時にセーブを消費する場合があるため、原本を直接渡しません。
+
+開発ブランチは`feature/help-overview-1.1-preview1`、正式版は`1.0`のままです。mainへの反映、新規GitHub Release・ストア更新は対象外で、正式タグ・DEB・対応ソース・Release・提出PR #1094は変更しません。旧previewの成果物・ガイド・ログも維持します。
+
+**以下のpreview3以前の節は当時の本文・ハッシュをそのまま保持しています。** preview3の「未確認」は作成時点の状態で、2026-12-03の受領報告は[新しいpreview3実機確認記録](device-confirmation-v1.1~preview3-ja.md)が最新です。preview3で未修正だった問題の後続修正と実機確認依頼は上記preview4の節・ガイドを優先してください。
+
+---
+
 # 1.1~preview3 — 描画問題の診断用に端ジャンプを先行追加（開発版）
 
 現在の開発版は`1.1~preview3`です。2026-12-03、ユーザーから[preview2ガイド](help-overview-preview2-ja.md)の番号付きチェック1・2・3・4はすべてOKとの実機報告を受領しました。対象範囲は[preview2実機確認記録](device-confirmation-v1.1~preview2-ja.md)のとおりで、全キー・性能・長期安定性の保証ではありません。**preview3の実機確認は未確認**です。

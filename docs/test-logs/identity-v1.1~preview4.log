@@ -1,0 +1,87 @@
+ZRTerm 1.1~preview4 — premature CSI REP delayed-wrap correction
+Recorded: 2026-12-03 (JST)
+Branch: feature/help-overview-1.1-preview1
+Source baseline: 9ff83c34feed2850492343f1b872706471ce038d
+
+Scope and cause
+The user reports a longstanding Rogue corner '-' at the left instead of the right.
+Preview3 other acceptance checks were reported OK; that version did not fix this issue.
+Exact user-report scope: docs/device-confirmation-v1.1~preview3-ja.md.
+libvterm0.3.3 REP advances pos.col past the repeated glyph before testing wrap.
+Adding combine_width again armed delayed wrap while column80 was still unwritten.
+Local state.c condition changes to pos.col >= row_width, with explanatory comment.
+Existing row-bounded REP behavior and the prior unicode.c combining fix are preserved.
+No viewport geometry, fonts, input bindings, persistence or settings redesign.
+This is the proven early-wrap correction, not general wide-REP/xterm conformance.
+
+Independent evidence and supplied-save verification
+Synthetic bytes: ESC[2J ESC[12;65H '-' ESC[14b '-' (separators are not bytes).
+Old model: 15 hyphens at row12 cols65-79, blankcol80, finalhyphen row13col1.
+tmux3.4 and XTerm390: 16 hyphens at row12 cols65-80; next row remains blank.
+A private copy of the supplied save was restored using unmodified Rogue
+bsdgames-nonfree2.17-9build1; original data/hash remained unchanged.
+The real 80x25 PTY stream contains the same REP/final-literal pattern.
+Before fix: four cells differed from isolated tmux reference, including missing
+rightmost corners/wall and an extra '-' at the following line's left edge.
+After fix: all2000 terminal cells match the reference exactly.
+Real output chunk sizes1,2,3,7,16,64,128,417 produce the same fixed screen.
+No user-save/map/plaintext/raw output or private native capture is included in Git/DEB.
+
+Identity
+CMake numeric version: 1.1
+APP_RELEASE_VERSION / app-builder / Debian version: 1.1~preview4
+APP_DEBIAN_REVISION: empty
+Expected DEB: dist/zrterm_1.1~preview4_arm64.deb
+Native CLI: ZRTerm 1.1~preview4
+
+Host build and tests
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview4'
+cmake --build --preset linux-x86-64-dbg -j6
+ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
+Result: successful; 7/7 suites passed; 10.69 seconds.
+Core regressions: before correction23/26passed (3 failures), after26/26passed.
+Coverage: all two-chunk boundaries and bytewise ASCII; bottom-row premature scroll;
+fitted two-cell glyph wrap threshold; actual column80 delayed wrap; disabled wrap;
+missing/zero REP count; SGR; counts13/14/15; bounded oversized ASCII count1000.
+The fullwidth case preserves existing column-distance policy, not general wide REP.
+
+SDL and real PTY integration
+xvfb-run -a python3 tests/test_simulator.py --output build/simulator-tests-rogue-preview4
+Result: 45/45 grouped checks passed (existing44 plus one new all-size REP group).
+New group compares synthetic REP and16literal dashes pixel-for-pixel in Overview,
+Compact and Large using real PTY output and Shift+Fn+D for partial right-edge views.
+The old actual app fails the added group; the fixed app passes all three modes.
+
+Japanese rendering integration
+xvfb-run -a python3 tests/test_japanese_rendering.py --output build/japanese-rendering-tests-rogue-preview4
+Result: 61/61 checks passed in Compact/Large.
+Pillow getdata deprecation warnings appeared; no failed assertions.
+
+ARM64 cross-build
+cmake --preset cp0-cross -DBUILD_TESTING=OFF -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= '-DAPP_RELEASE_VERSION=1.1~preview4'
+cmake --build --preset cp0-cross-rel -j6
+Result: successful ELF64 little-endian AArch64 PIE.
+Interpreter: /lib/ld-linux-aarch64.so.1
+BuildID: b80ce80708148d71db4daf5e0b48ec868a142cc7
+No ARM64 execution or Cardputer Zero hardware test here.
+
+Actual native captures
+The supplied-save stream was replayed through old/fixed real native apps in all
+three modes; private320x170 PNGs visually checked for the reported right-edge fix.
+These private game images remain outside repository and package.
+screenshot/terminal-help.png is a newly captured native preview4 demo,320x170;
+all10lines fit, correctversion and Shift+Fn+WASD binding visible; removedrows absent.
+Neither these captures nor the tests are device photographs/hardware acceptance.
+
+Preservation
+Formal1.0 DEB SHA256: 69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591
+Formal1.0 source SHA256: d3e081301712a00df421e3018bd29a100cd62eb896fbc3ae16172532177f5356
+Previouspreview2 DEB SHA256: 3d6f1c6a3bdb302b81912a812b0a5e39bdd7bfea7841e295c4f0d93b21846dc5
+Previouspreview3 DEB SHA256: 2ca88191a56004c11ef306543534852d98f5a6f3b17ece1960c315cffbecbbf2
+Rechecked unchanged before new package generation; historical guides/logs preserved.
+Main/v1.0/formal release/store submission unchanged; no new release/store action.
+Current live PR/store status not rechecked.
+
+This log is frozen before CPack. Final package checks/size/SHA are recorded
+separately after generation to avoid a self-referential packaged checksum.
+Preview4 hardware acceptance remains pending.
