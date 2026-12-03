@@ -1,6 +1,6 @@
 # 1.1~preview4 — Rogue右端の早すぎるREP折返しを修正（開発版）
 
-現在の開発版は`1.1~preview4`です。**ホストで原因を再現・局所修正を確認し、preview4の実機確認は未確認**です。2026-12-03、preview3ガイドの案内後にユーザーから「その他の確認項目はOKでした。」と受領しました。端ジャンプ・ヘルプ等の案内に対する報告で、個々の細目の独立確認やpreview4の実機受け入れへは展開しません。[preview3実機確認記録](device-confirmation-v1.1~preview3-ja.md)を参照してください。Rogueの右角が左端へ出る既知の問題はpreview3では未修正で、同じCardputerへSSH接続した場合は正常とのユーザー報告も受領しました。
+現在の開発版は`1.1~preview4`です。**ホストで原因を再現・局所修正を確認しました。** 2026-12-03、ユーザーから「問題解消を確認しました。」との実機報告を受領しました。対象はRogueの右端の字形が左端へ出る症状の解消確認に限り、確認ガイドの全項目・全サイズの独立確認ではありません。キーリピートについては別の報告事項として対象キー等が未特定で、意図・原因・修正の有無は未確認です。[preview4実機確認記録](device-confirmation-v1.1~preview4-ja.md)を参照してください。preview3ガイド案内後の「その他の確認項目はOKでした。」との報告は[preview3実機確認記録](device-confirmation-v1.1~preview3-ja.md)に記載し、preview4報告と混同しません。Rogueの右角問題はpreview3では未修正で、同じCardputerへSSH接続した場合は正常とのユーザー報告も受領しました。
 
 ユーザー提供セーブのコピーを未改変の`bsdgames-nonfree 2.17-9build1`で復元しました。PTY80×25・`TERM=xterm-256color`の実出力にCSI REP後の最後のリテラル`-`があり、80列目で終わる並びでした。私的領域での実出力再生で修正前の症状を再現し、修正後は参照tmuxと80×25の全2,000セルが一致、入力分割を変えても同じ画面でした。セーブ原本は変更・公開せず、マップ本文・実出力バイト列・非公開キャプチャのパスも収録しません。このホスト照合を実機の成功とは扱いません。
 
@@ -13,7 +13,7 @@ CMakeの数値版は`1.1`、`APP_RELEASE_VERSION`の既定値とapp-builderの`v
 
 開発ブランチは`feature/help-overview-1.1-preview1`、正式版は`1.0`のままです。mainへの反映、新規GitHub Release・ストア更新は対象外で、正式タグ・DEB・対応ソース・Release・提出PR #1094は変更しません。旧previewの成果物・ガイド・ログも維持します。
 
-**以下のpreview3以前の節は当時の本文・ハッシュをそのまま保持しています。** preview3の「未確認」は作成時点の状態で、2026-12-03の受領報告は[新しいpreview3実機確認記録](device-confirmation-v1.1~preview3-ja.md)が最新です。preview3で未修正だった問題の後続修正と実機確認依頼は上記preview4の節・ガイドを優先してください。
+**以下のpreview3以前の節は当時の本文・ハッシュをそのまま保持しています。** preview3の「未確認」は作成時点の状態で、2026-12-03の受領報告は[preview3実機確認記録](device-confirmation-v1.1~preview3-ja.md)を参照してください。後続の修正・preview4実機報告は上記preview4の節と[preview4実機確認記録](device-confirmation-v1.1~preview4-ja.md)を参照してください。
 
 ---
 

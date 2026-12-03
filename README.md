@@ -2,11 +2,11 @@
 
 Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template)を基に、libvtermと実際のPTYを使用しています。**固定80列×25行の仮想端末を、Overview 80×25／Compact 53×16／Large 40×12で表示します。**
 
-現在の開発版は**`1.1~preview4`**です。Rogueの右端の字形が左端へ出る症状について、libvtermのCSI REP後の早すぎる折返しをホストで再現し、局所修正を確認しました。**preview4の実機確認は未確認**です。[修正範囲・同じセーブを使う実機確認手順](docs/rogue-wrap-preview4-ja.md)を参照してください。Shift+Fn+WASDの端ジャンプと版番号込み10行のヘルプは維持します。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新しいGitHub Releaseの作成、ストア更新は対象外です。
+現在の開発版は**`1.1~preview4`**です。Rogueの右端の字形が左端へ出る症状について、libvtermのCSI REP後の早すぎる折返しをホストで再現し、局所修正を確認しました。2026-12-03、ユーザーから**「問題解消を確認しました。」**との実機報告を受領しました。これは当該症状の確認に限り、確認ガイドの全項目・全サイズの独立確認ではありません。別途報告されたキーリピートの質問は対象キー等が未特定で、確認中です。[preview4実機確認記録](docs/device-confirmation-v1.1~preview4-ja.md)と[修正範囲・確認手順](docs/rogue-wrap-preview4-ja.md)を参照してください。Shift+Fn+WASDの端ジャンプと版番号込み10行のヘルプは維持します。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新しいGitHub Releaseの作成、ストア更新は対象外です。
 
 2026-12-03、[preview2の番号付きチェック1〜4はすべてOK](docs/device-confirmation-v1.1~preview2-ja.md)との報告に続き、preview3ガイド案内後にユーザーから**「その他の確認項目はOKでした。」**と受領しました。[preview3実機確認記録](docs/device-confirmation-v1.1~preview3-ja.md)は端ジャンプ・ヘルプ等の案内に対するユーザー報告で、各細目の独立確認や全キー・性能・長期安定性の保証ではありません。以前から続くRogueの右角問題はpreview3では未修正です。同じCardputerへSSH接続した場合は正常との報告も受領しました。
 
-添付セーブのコピーを未改変の`bsdgames-nonfree 2.17-9build1`で復元し、実出力を私的領域で再生しました。修正前の症状を再現、修正後は参照tmuxと80×25の全2,000セルが一致し、入力分割を変えても同じ画面です。原本は変更・公開していません。ホストのコア回帰は修正前26件中23成功・3失敗、修正後26/26成功です。これは当該早期折返しのホスト検証であり、preview4の実機受け入れや一般的な全角REP・完全な端末適合性の認証ではありません。
+添付セーブのコピーを未改変の`bsdgames-nonfree 2.17-9build1`で復元し、実出力を私的領域で再生しました。修正前の症状を再現、修正後は参照tmuxと80×25の全2,000セルが一致し、入力分割を変えても同じ画面です。原本は変更・公開していません。ホストのコア回帰は修正前26件中23成功・3失敗、修正後26/26成功です。これは当該早期折返しのホスト検証であり、実機報告も当該症状に限られます。一般的な全角REP・完全な端末適合性の認証ではありません。
 
 **現行正式版は1.0のまま**です。[v1.0 Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.0)、v1.0タグ（参照コミット`13576200e1c57b65e41434e1d632d4c146a03292`）、DEB、対応ソース、ストア提出PR #1094は、この開発版では変更しません。2026-11-29の[正式1.0実機確認報告](docs/device-confirmation-v1.0-ja.md)は1.0だけを対象とし、新previewの確認済みを意味しません。
 
