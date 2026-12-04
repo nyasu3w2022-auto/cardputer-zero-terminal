@@ -1,12 +1,12 @@
-# 1.1 — preview5と同じ機能のストア向け候補
+# 1.1 — 正式公開版
 
-2026-12-04、ユーザーからpreview5の実機確認報告と、ストア更新前に版番号を上げたDEBを求める依頼を受領しました。今回の配布用番号は`1.1`です。**preview5から機能変更はなく、版番号と配布文書を整備するのみ**です。通常入力の長押しリピート修正、Rogue右角修正、3表示モード、端ジャンプ、10行ヘルプ等を維持します。
+2026-12-04、ユーザーの実機確認・公開承認を受けてmainへ反映し、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。**preview5から機能変更はなく、版番号と配布文書の整備のみ**です。1.0からはOverview 80×25、段階的なFn+I/U、Fn+Hヘルプ、Shift+Fn+WASDの端ジャンプ、通常入力の長押しリピート修正、Rogue右角のREP折返し修正を追加・更新しています。既存Compact 53×16／Large 40×12、固定80×25のPTY、AUTO／MANとEscの動作は維持します。
 
-実機報告は3画面モードすべてで`a`／`b`／`c`・Sym+T/G等のキーリピート動作OK、およびRogue右下角の表示OKです。Fn操作の原文は「Fn+I/O,H」で、正式キーFn+I/UのUを今回個別に検証済みとは断定しません。Shift+Fn+WASDは今回未検査です。全キー・全機能や版番号変更後の1.1 DEBの実機確認済みという意味ではありません。[preview5実機確認記録](device-confirmation-v1.1~preview5-ja.md)を参照してください。
+同日16:00 JST、1.1の確認項目1（Fn+Hの版表示）・2（シェルの`a`長押しリピートと解放停止）は実施済み・OKと受領しました。項目3のRogue再確認は任意・未実施です。16:12 JSTに文案と画像追加の承認を受領しました。[1.1実機確認記録](device-confirmation-v1.1-ja.md)を参照してください。preview5の3モードでの`a`／`b`／`c`・Sym+T/G等とRogue右下角の既存OK報告は[preview5記録](device-confirmation-v1.1~preview5-ja.md)として保持し、1.1の全モード・全キー確認へ広げません。Fn操作原文「Fn+I/O,H」をFn+Uの個別確認へ読み替えず、Shift+Fn+WASDは今回未検査です。
 
-CMakeの数値版、`APP_RELEASE_VERSION`既定値、app-builderの`version`は`1.1`、Debian revisionは空です。[ARM64 DEB出力先](../dist/zrterm_1.1_arm64.deb)はGit管理外のローカル`dist/`で、今回のタスクの添付を使います。ビルド・検証記録の保存先は[test-logs/identity-v1.1.log](test-logs/identity-v1.1.log)です。未実行の成功件数・容量・SHAは記載せず、実行後の記録に従います。導入とヘルプ1.1・シェルのリピート／解放停止の短い確認依頼は[1.1の案内](release-1.1-ja.md)を参照してください。
+CMakeの数値版、`APP_RELEASE_VERSION`既定値、app-builderの`version`は`1.1`、Debian revisionは空です。[正式ARM64 DEB](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/zrterm_1.1_arm64.deb)、[対応ソース](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/zrterm-1.1-src.tar.gz)、[SHA256SUMS](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/SHA256SUMS)を公開済みです。DEBは1,892,440 bytes、SHA-256は`c8de8f8260fd3900cf9f05a5da0d758f19cfc11a7da1fdded0a85cda4d755f73`、ソースのSHA-256は`654d9e288075993dab766aa8711eef9e87df4cf6a1587a9af61ef3c3b72c8c60`です。ソース全217ファイルはv1.1タグ（`c5f86c74975f9dfd65c26e6e606a4d8e09fd3585`）と一致し、未ログイン取得した3資産もチェックサム検証・原本一致を確認済みです。配布原本は再生成せず、DEB同梱文書のバイト照合はv1.1タグを基準とします。mainの後続文書・メタデータ更新と配布時点の記録を区別してください。[版付き検証ログ](test-logs/identity-v1.1.log)と[導入・確認](release-1.1-ja.md)も参照してください。
 
-**ストア提出・更新、新しいGitHub正式Release、mainへの反映はまだ行いません。** 正式配布済み1.0のDEB・対応ソース・タグ・Releaseと提出PR #1094は変更せず、旧成果物・ログも保存します。以下のpreview5以前の節は未確認表記を含め当時の履歴として本文を保持し、最新の受領状態はこの1.1節と新しい実機確認記録を優先してください。
+**1.1のストア更新は未提出（画像数調整中）**です。承認済みの8画像・英語／日本語／簡体字中国語をローカル掲載情報へ反映しましたが、CLI事前検査で8画像が上限6画像として拒否され、upload・branch・PR作成は未実施です。最終画像構成は未確定です。[1.1ストア更新記録](store-submission-v1.1-ja.md)を参照してください。1.1ヘルプ画像はネイティブアプリ描画キャプチャで、実機写真ではありません。新しい動画は今回不要で、初回動画はpreview2撮影のまま保持します。1.0の初回ストア提出PR #1094は2026-12-01にMERGED、公式mainのZRTermメタデータも公開済みです。正式1.0の配布物・タグ・Releaseは維持します。以下のpreview5以前の節は未確認・未merge表記を含め当時の履歴として保持し、現在はこの1.1節と新しい記録を優先してください。
 
 ---
 

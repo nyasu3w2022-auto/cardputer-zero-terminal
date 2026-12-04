@@ -1,6 +1,6 @@
-# 1.1 — 今回のストア向け候補の識別名・版数
+# 1.1 — 正式公開版の識別名・版数
 
-今回のストア向け候補は`1.1`です。preview5から機能変更はなく、版番号と配布文書を整備します。正式配布済みは引き続き`1.0`で、新しいGitHub正式Release・mainへの反映・ストア提出や更新はまだ行いません。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**と既存のインストール先を維持します。旧名パッケージの自動削除・互換リンクは追加しません。
+2026-12-04、mainへの反映を完了し、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。preview5から機能変更はなく、版番号と配布文書の整備のみです。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**と既存のインストール先を維持します。旧名パッケージの自動削除・互換リンクは追加しません。1.1のストア更新は未提出（画像数調整中）で、状態は[1.1ストア更新記録](store-submission-v1.1-ja.md)に記録します。
 
 ```text
 CMake PROJECT_VERSION:   1.1
@@ -12,11 +12,11 @@ Debianの版数:            1.1
 CLI／画面内ヘルプの版表示: ZRTerm 1.1
 ```
 
-[ARM64 DEB出力先](../dist/zrterm_1.1_arm64.deb)はGit管理外のローカル`dist/`です。配布には今回のタスクの添付を使います。ビルド・検証記録の保存先は[test-logs/identity-v1.1.log](test-logs/identity-v1.1.log)です。生成・検証後の記録に従い、未実行の成功件数・容量・SHAは記載しません。[READMEのビルド例](../README.md#arm64パッケージと導入)では既存キャッシュにも1.1と空のrevisionを明示します。Debianでは`1.1~preview5`より`1.1`が新しい版として並びます。
+[正式ARM64 DEB](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/zrterm_1.1_arm64.deb)、[対応ソース](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/zrterm-1.1-src.tar.gz)、[SHA256SUMS](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/SHA256SUMS)を公開済みです。DEBは1,892,440 bytes、SHA-256は`c8de8f8260fd3900cf9f05a5da0d758f19cfc11a7da1fdded0a85cda4d755f73`、対応ソースのSHA-256は`654d9e288075993dab766aa8711eef9e87df4cf6a1587a9af61ef3c3b72c8c60`です。ソース全217ファイルはv1.1タグ（`c5f86c74975f9dfd65c26e6e606a4d8e09fd3585`）と一致します。配布原本は再生成せず、DEB同梱文書のバイト照合もこのタグを基準にします。mainの後続文書・メタデータ更新と配布時点のスナップショットは区別してください。[版付き検証ログ](test-logs/identity-v1.1.log)は生成時点の記録です。Debianでは`1.1~preview5`より`1.1`が新しい版として並びます。
 
-2026-12-04にpreview5の3画面モードすべてで`a`／`b`／`c`・Sym+T/G等のキーリピート動作OK、Rogue右下角の表示OKとの実機報告を受領しました。Fn操作の原文は「Fn+I/O,H」であり、正式キーFn+I/UのUを今回個別確認済みとは断定しません。Shift+Fn+WASDは今回未検査です。全キー・全機能や1.1 DEBそのものの実機確認ではありません。詳細は[preview5実機確認記録](device-confirmation-v1.1~preview5-ja.md)、導入と短い追加確認は[1.1の案内](release-1.1-ja.md)を参照してください。
+2026-12-04 16:00 JST、ユーザーから1.1の確認項目1（Fn+Hの版表示）・2（シェルの`a`長押しリピートと解放停止）は実施済み・OKと受領しました。項目3のRogue再確認は任意のため未実施です。preview5の3モードでの`a`／`b`／`c`・Sym+T/G等とRogue右下角の既存OK報告は別の記録として保持し、1.1の全モード・全キー確認へ広げません。Shift+Fn+WASDは今回未検査です。[1.1実機確認記録](device-confirmation-v1.1-ja.md)と[導入・確認](release-1.1-ja.md)を参照してください。
 
-既存1.0のDEB・対応ソース・タグ・Release・提出PR #1094は変更しません。以下のpreview5以前の節は、未確認表記を含め当時の本文・版数・確認状態の履歴として保持します。現在の候補と最新の受領状態はこの1.1節と新しい実機確認記録を優先してください。
+既存1.0のDEB・対応ソース・タグ・Releaseは変更しません。初回ストア提出PR #1094は2026-12-01にMERGEDとなり、公式mainのZRTermメタデータも公開済みです。以下のpreview5以前の節は、未確認・未merge表記を含め当時の本文・版数・確認状態の履歴として保持します。現在の状態はこの1.1節と新しい記録を優先してください。
 
 ---
 
