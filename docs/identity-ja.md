@@ -1,3 +1,25 @@
+# 1.1 — 今回のストア向け候補の識別名・版数
+
+今回のストア向け候補は`1.1`です。preview5から機能変更はなく、版番号と配布文書を整備します。正式配布済みは引き続き`1.0`で、新しいGitHub正式Release・mainへの反映・ストア提出や更新はまだ行いません。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**と既存のインストール先を維持します。旧名パッケージの自動削除・互換リンクは追加しません。
+
+```text
+CMake PROJECT_VERSION:   1.1
+APP_RELEASE_VERSION:     1.1（既定値）
+app-builder version:     1.1
+APP_DEBIAN_REVISION:      空文字
+DEB:                     zrterm_1.1_arm64.deb
+Debianの版数:            1.1
+CLI／画面内ヘルプの版表示: ZRTerm 1.1
+```
+
+[ARM64 DEB出力先](../dist/zrterm_1.1_arm64.deb)はGit管理外のローカル`dist/`です。配布には今回のタスクの添付を使います。ビルド・検証記録の保存先は[test-logs/identity-v1.1.log](test-logs/identity-v1.1.log)です。生成・検証後の記録に従い、未実行の成功件数・容量・SHAは記載しません。[READMEのビルド例](../README.md#arm64パッケージと導入)では既存キャッシュにも1.1と空のrevisionを明示します。Debianでは`1.1~preview5`より`1.1`が新しい版として並びます。
+
+2026-12-04にpreview5の3画面モードすべてで`a`／`b`／`c`・Sym+T/G等のキーリピート動作OK、Rogue右下角の表示OKとの実機報告を受領しました。Fn操作の原文は「Fn+I/O,H」であり、正式キーFn+I/UのUを今回個別確認済みとは断定しません。Shift+Fn+WASDは今回未検査です。全キー・全機能や1.1 DEBそのものの実機確認ではありません。詳細は[preview5実機確認記録](device-confirmation-v1.1~preview5-ja.md)、導入と短い追加確認は[1.1の案内](release-1.1-ja.md)を参照してください。
+
+既存1.0のDEB・対応ソース・タグ・Release・提出PR #1094は変更しません。以下のpreview5以前の節は、未確認表記を含め当時の本文・版数・確認状態の履歴として保持します。現在の候補と最新の受領状態はこの1.1節と新しい実機確認記録を優先してください。
+
+---
+
 # 1.1~preview5 — 現在の開発版の識別名・版数
 
 現在の開発版は`1.1~preview5`、正式版は引き続き`1.0`です。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**と既存の配布識別名を維持します。開発ブランチは`feature/help-overview-1.1-preview1`で、mainへの反映、新規GitHub Release・ストア更新、正式配布物の変更は対象外です。

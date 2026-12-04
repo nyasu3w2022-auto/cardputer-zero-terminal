@@ -1,0 +1,59 @@
+ZRTerm 1.1 — store-update candidate package preparation
+Recorded: 2026-12-04 (JST)
+Branch: feature/help-overview-1.1-preview1
+Source baseline: 2a6b9c1e067f032f4a9357e32892724b90c64cd2 (delivered preview5)
+
+Device report and scope
+User reports preview5 key-repeat operation OK in all three display modes,
+including a/b/c and Sym+T/G, and the Rogue bottom-right corner display OK.
+Fn wording is recorded verbatim as Fn+I/O,H; implementation remains Fn+I/U.
+Do not infer an independent Fn+U acceptance from that wording.
+Shift+Fn+WASD was explicitly not checked in this report.
+This is preview5 acceptance within the reported scope, not all-key/all-feature
+acceptance, an evdev driver diagnosis, or acceptance of the new 1.1 DEB itself.
+See docs/device-confirmation-v1.1~preview5-ja.md for the complete record.
+
+Release preparation
+PROJECT_VERSION / APP_RELEASE_VERSION / app-builder / Debian version: 1.1
+APP_DEBIAN_REVISION: empty
+Expected package: dist/zrterm_1.1_arm64.deb
+CLI and native ten-line on-screen help: ZRTerm 1.1
+Runtime source delta from preview5 is only the app version fallback string.
+No input, terminal, vendor patch, font, viewport geometry or persistence changes.
+Ordinary timer fallback, kernel/timer ownership, release cancellation, help
+quarantine, Escape hold behavior, edge jumps and Rogue REP correction retained.
+No GitHub formal Release, tag, main merge or store submission performed here.
+
+Native build and tests (new execution for 1.1)
+cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= -DAPP_RELEASE_VERSION=1.1
+cmake --build --preset linux-x86-64-dbg -j6
+ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
+Build successful. CTest 7/7 passed, total 10.63 seconds.
+Saved CTest detail: core26/26, viewmodel14/14, PTY13/13, input54 passed.
+Bitmap, system-font and native-rendering suites also passed.
+xvfb-run -a python3 tests/test_simulator.py --output build/simulator-tests-release-1.1
+Result:45 simulator integration checks passed, including REP right-corner
+literal-pixel equivalence in all three sizes and existing edge/help/Escape tests.
+xvfb-run -a python3 tests/test_japanese_rendering.py --output build/japanese-rendering-tests-release-1.1
+Result:61 Japanese rendering integration checks passed.
+Pillow getdata deprecation warnings occurred; no failed assertions.
+
+ARM64 build (new execution for 1.1)
+cmake --preset cp0-cross -DBUILD_TESTING=OFF -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm -DAPP_DEBIAN_REVISION= -DAPP_RELEASE_VERSION=1.1
+cmake --build --preset cp0-cross-rel -j6
+Build successful. ELF64 AArch64 PIE, interpreter /lib/ld-linux-aarch64.so.1.
+BuildID:e1b43e3b2682c955a5865c47dde9fb8ec96c397b
+
+Presented output and preservation
+screenshot/terminal-help.png is a new native 1.1 capture320x170.
+Visually checked: correct version, all10lines fit, existing keys retained.
+Debian ordering checked: 1.1 newer than 1.1~preview5 and 1.0.
+Existing formal1.0 DEB SHA256:69083df8b613122f39cf3bdcff6ad11ac7076f8d57c3ea512a803d7a0980e591
+Existing formal1.0 source SHA256:d3e081301712a00df421e3018bd29a100cd62eb896fbc3ae16172532177f5356
+Existing preview5 DEB SHA256:998f865daef134f2734c9d6b375df7a5b35b548383212fbac5c70597c2696521
+Those artifacts are unchanged and will not be overwritten.
+
+This log is frozen before CPack to avoid embedding a self-referential DEB hash.
+Final DEB archive inspection, size/SHA and actual packaged ARM64 simulated-device
+repeat verification are performed after CPack and recorded separately.
+The new 1.1 DEB physical-device acceptance remains pending.

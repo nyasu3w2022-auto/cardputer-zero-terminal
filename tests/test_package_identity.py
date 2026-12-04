@@ -188,6 +188,8 @@ class PackageIdentity(unittest.TestCase):
                          "docs/device-confirmation-v1.1~preview3-ja.md",
                          "docs/key-repeat-preview5-ja.md",
                          "docs/device-confirmation-v1.1~preview4-ja.md",
+                         "docs/device-confirmation-v1.1~preview5-ja.md",
+                         "docs/release-1.1-ja.md",
                          "screenshot/terminal-help.png", "screenshot/terminal-80x25.png",
                          "docs/historical-font-notice-ja.md", identity_log):
             with self.subTest(document=filename):
@@ -201,6 +203,8 @@ class PackageIdentity(unittest.TestCase):
                          "docs/device-confirmation-v1.1~preview3-ja.md",
                          "docs/key-repeat-preview5-ja.md",
                          "docs/device-confirmation-v1.1~preview4-ja.md",
+                         "docs/device-confirmation-v1.1~preview5-ja.md",
+                         "docs/release-1.1-ja.md",
                          "screenshot/terminal-help.png", "screenshot/terminal-80x25.png",
                          identity_log):
             with self.subTest(document_content=filename):
