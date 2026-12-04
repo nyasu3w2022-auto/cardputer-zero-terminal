@@ -1,10 +1,10 @@
 # ZRTermのストア準備・ガイドライン点検
 
-## 現在：1.1正式公開・ストア更新未提出（2026-12-04）
+## 現在：1.1正式公開・ストア更新の正式配信完了（2026-12-04 16:31 JST確認）
 
-mainへの反映と[v1.1正式GitHub Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)の公開を完了しました。DEB・対応ソース・SHA256SUMSは未ログインで取得でき、チェックサム検証と原本一致を確認済みです。preview5から機能変更はなく、版番号と配布文書の整備のみです。1.1のストア更新は未提出（画像数調整中）です。CLI事前検査で8画像が上限6画像として拒否され、upload・branch・PR作成は未実施です。[1.1ストア更新記録](store-submission-v1.1-ja.md)を参照してください。初回提出[PR #1094](https://github.com/CardputerZero/packages/pull/1094)は2026-12-01にMERGEDとなり、公式mainのZRTermメタデータも公開済みです。
+mainへの反映と[v1.1正式GitHub Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)の公開を完了しました。DEB・対応ソース・SHA256SUMSは未ログインで取得でき、チェックサム検証と原本一致を確認済みです。preview5から機能変更はなく、版番号と配布文書の整備のみです。**1.1のストア更新は正式配信完了です。[PR #1296](https://github.com/CardputerZero/packages/pull/1296)は公式validate成功後16:27:55 JSTにMERGEDとなり、Update APT Indexも16:31 JSTまでに成功しました。** 両地域の公開registryで1.1・review `approved`・承認済み3言語の説明と6画像、APTで版・容量・SHA-256の一致を確認済みです。両カタログの実download URLから未ログイン取得したDEBは承認原本と完全一致し、公式6画像も320×170 PNG・原本バイト一致です。初回8画像の試行は上限6画像のCLI事前検査で拒否され、その試行ではupload・branch・PR作成はありませんでした。6画像での再実行は事前検査・bufferへのDEB upload・branch pushに成功し、最後のPR API 403の後、同じbranchからbrowserでPRを作成しました。bufferから未ログイン取得したDEBも承認原本とバイト一致しています。参照URL・merge SHA・照合結果は[1.1ストア更新記録](store-submission-v1.1-ja.md)を参照してください。初回提出[PR #1094](https://github.com/CardputerZero/packages/pull/1094)は2026-12-01にMERGEDとなり、公式mainのZRTermメタデータも公開済みです。
 
-承認済みの8画像・英語既定／日本語／簡体字中国語はローカル掲載情報へ反映済みですが、最終画像構成は未確定です。現行はOverview 80×25／Compact 53×16／Large 40×12、Fn+I/Uの段階的な拡大縮小、Fn+Hの10行ヘルプ、AUTO／MAN・手動移動・Shift+Fn+WASD端ジャンプを備えます。通常入力のリピート修正とRogue右角修正も維持します。画像参照は`app-builder.json`を正とし、1.1ヘルプ画像は320×170のネイティブアプリ描画キャプチャで、実機写真ではありません。Fn+Jスクリーンショットは未提供です。全キー仕様や完全な端末互換性への準拠を保証しません。
+16:22 JSTに最終6画像の承認を受領しました。1.0の画像構成の日本語40×12とEscカウントダウンをOverview 80×25と1.1ヘルプへ置き換え、提出順は53×16 AUTO、53×16 MAN、40×12、日本語53×16、Overview 80×25、1.1ヘルプです。承認済みの英語既定／日本語／簡体字中国語と最終画像は`app-builder.json`へ反映済みで、画像パス一覧は[1.1ストア更新記録](store-submission-v1.1-ja.md)に記載します。現行はOverview 80×25／Compact 53×16／Large 40×12、Fn+I/Uの段階的な拡大縮小、Fn+Hの10行ヘルプ、AUTO／MAN・手動移動・Shift+Fn+WASD端ジャンプを備えます。通常入力のリピート修正とRogue右角修正も維持します。画像参照は`app-builder.json`を正とし、1.1ヘルプ画像は320×170のネイティブアプリ描画キャプチャで、実機写真ではありません。Fn+Jスクリーンショットは未提供です。全キー仕様や完全な端末互換性への準拠を保証しません。
 
 1.1の実機受領は確認項目1（Fn+Hの版表示）・2（シェルの`a`長押しリピート／解放停止）のみで、項目3のRogue再確認は任意・未実施です。preview5の3モードでのキーリピート・Rogue右下角OK報告は別の記録として保持します。Shift+Fn+WASDは今回未検査です。[1.1実機確認記録](device-confirmation-v1.1-ja.md)と[導入・確認](release-1.1-ja.md)を参照してください。
 

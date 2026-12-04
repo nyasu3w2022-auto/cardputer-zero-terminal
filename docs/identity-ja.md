@@ -1,6 +1,6 @@
 # 1.1 — 正式公開版の識別名・版数
 
-2026-12-04、mainへの反映を完了し、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。preview5から機能変更はなく、版番号と配布文書の整備のみです。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**と既存のインストール先を維持します。旧名パッケージの自動削除・互換リンクは追加しません。1.1のストア更新は未提出（画像数調整中）で、状態は[1.1ストア更新記録](store-submission-v1.1-ja.md)に記録します。
+2026-12-04、mainへの反映を完了し、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。preview5から機能変更はなく、版番号と配布文書の整備のみです。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**と既存のインストール先を維持します。旧名パッケージの自動削除・互換リンクは追加しません。**1.1のストア更新は正式配信完了です（同日16:31 JST確認）。[PR #1296](https://github.com/CardputerZero/packages/pull/1296)は公式validate成功後16:27:55 JSTにMERGEDとなり、Update APT Indexも成功しました。** 両地域の公開registryで1.1・review `approved`・承認済み3言語の説明と6画像、APTで版・容量・SHA-256の一致を確認済みです。両カタログの実download URLから未ログイン取得したDEBと公式6画像も承認済み原本とバイト一致しています。最終6画像は16:22 JSTに承認を受領し、承認済みの英語／日本語／簡体字中国語とともに`app-builder.json`へ反映済みです。試行履歴・参照URL・merge SHA・照合結果は[1.1ストア更新記録](store-submission-v1.1-ja.md)に記録します。
 
 ```text
 CMake PROJECT_VERSION:   1.1
