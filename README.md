@@ -2,6 +2,8 @@
 
 Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template)を基に、libvtermと実際のPTYを使用しています。**固定80列×25行の仮想端末を、Overview 80×25／Compact 53×16／Large 40×12で表示します。**
 
+**開発版（2026-12-12）：** mainにはCLI向けのCtrl文字互換修正を追加しました。Ctrl+I/J/Mを従来のHT/LF/CRへ変換し、Ctrl+記号・数字の従来別名にも対応します。[変更範囲・残る特殊キー・確認手順](docs/keyboard-compat-preview1-ja.md)を参照してください。今回の試験用ビルドは`APP_RELEASE_VERSION=1.1.1~preview1`を明示します。既定のビルド版とストア用メタデータは1.1のままです。正式1.1のタグ・配布DEB・ストアは変更しません。
+
 **2026-12-04、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。** mainへの反映済みで、preview5から機能変更はなく、版番号と配布文書の整備のみです。1.0からはOverview、Fn+Hヘルプ、段階的な文字サイズ変更、端ジャンプ、通常入力のリピート修正、Rogue右角修正を追加・更新しています。
 
 1.1の実機確認は**Fn+Hの版表示・シェルの`a`長押しリピート／解放停止の2項目が実施済み・OK**と受領しました。Rogueの1.1再確認は任意・未実施です。preview5の3モードでのキーリピートとRogue右下角OKの既存報告は保持し、1.1の全検証へ広げません。Shift+Fn+WASDは今回未検査です。[1.1実機確認記録](docs/device-confirmation-v1.1-ja.md)と[導入・確認](docs/release-1.1-ja.md)を参照してください。

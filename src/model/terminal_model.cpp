@@ -26,6 +26,27 @@ size_t incomplete_utf8_tail(std::string_view bytes) {
     return expected > available ? available : 0;
 }
 
+// Traditional terminal Ctrl characters. libvterm deliberately distinguishes
+// Ctrl+I/J/M/[ with CSI-u; ordinary CLI programs expect the corresponding C0
+// byte instead. Keep this list explicit: not every ASCII Ctrl combination has
+// a legacy representation. Digit/punctuation aliases follow xterm's US layout.
+bool legacy_control_character(uint32_t scalar, uint32_t& control) {
+    if ((scalar >= 'a' && scalar <= 'z') || (scalar >= 'A' && scalar <= 'Z')) {
+        control = scalar & 0x1f;
+        return true;
+    }
+    switch (scalar) {
+    case ' ': case '@': case '`': case '2': control = 0x00; return true;
+    case '[': case '{': case '3': control = 0x1b; return true;
+    case '\\': case '|': case '4': control = 0x1c; return true;
+    case ']': case '}': case '5': control = 0x1d; return true;
+    case '^': case '~': case '6': control = 0x1e; return true;
+    case '_': case '/': case '7': control = 0x1f; return true;
+    case '?': case '8': control = 0x7f; return true;
+    default: return false;
+    }
+}
+
 // Decode Unicode scalar values without locale-dependent conversion. Invalid or
 // incomplete text arguments yield U+FFFD. PTY feed(), in contrast, is streaming
 // UTF-8 and retains incomplete sequences across feed() calls.
@@ -123,12 +144,16 @@ void TerminalModel::send_text(std::string_view utf8, VTermModifier modifiers) {
         uint32_t scalar = next_scalar(utf8, offset);
         // Shift+Space is an ordinary space, not libvterm's CSI-u encoding.
         // Normalize per character; retain Ctrl/Alt and other keys' modifiers.
-        const auto scalar_modifiers = scalar == ' ' ?
+        auto scalar_modifiers = scalar == ' ' ?
             static_cast<VTermModifier>(modifiers & ~VTERM_MOD_SHIFT) : modifiers;
-        // Shift/Caps-generated uppercase Ctrl letters must still send C0
-        // control codes rather than libvterm's extended CSI-u encoding.
-        if ((scalar_modifiers & VTERM_MOD_CTRL) && scalar >= 'A' && scalar <= 'Z')
-            scalar += 'a' - 'A';
+        uint32_t control = 0;
+        if ((scalar_modifiers & VTERM_MOD_CTRL) && legacy_control_character(scalar, control)) {
+            scalar = control;
+            // The byte already includes Ctrl/Shift. Keep Alt's ESC prefix, but
+            // don't let libvterm re-encode the control byte as a CSI-u sequence.
+            scalar_modifiers = static_cast<VTermModifier>(
+                scalar_modifiers & ~(VTERM_MOD_CTRL | VTERM_MOD_SHIFT));
+        }
         // libvterm 0.3.3's Alt-only branch uses %c, truncating Unicode.
         // Preserve its normal ESC-prefix semantics without truncation.
         if (scalar >= 0x80 && (scalar_modifiers & VTERM_MOD_ALT) && !(scalar_modifiers & VTERM_MOD_CTRL)) {

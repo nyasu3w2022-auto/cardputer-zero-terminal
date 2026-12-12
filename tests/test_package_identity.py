@@ -7,8 +7,9 @@ Usage:
 Requires only Python's standard library plus existing dpkg-deb and readelf.
 All archive extraction happens in a TemporaryDirectory. No package installation
 or ARM execution is performed. The expected upstream version comes from
-app-builder.json; an optional Debian revision comes from the APP_DEBIAN_REVISION default
-in cmake/cm0-package.cmake.
+app-builder.json, or --expected-version for an explicitly built preview; an
+optional Debian revision comes from cmake/cm0-package.cmake. Historical document
+paths continue to use the manifest version, even for a preview build.
 """
 
 import argparse
@@ -70,6 +71,7 @@ def extract(package, destination):
 
 class PackageIdentity(unittest.TestCase):
     package = None
+    version_override = None
 
     @classmethod
     def setUpClass(cls):
@@ -78,11 +80,12 @@ class PackageIdentity(unittest.TestCase):
         cls.sandbox = Path(cls.temporary.name)
         cls.manifest = json.loads((REPOSITORY / "app-builder.json").read_text())
         cls.upstream_version = cls.manifest["version"]
+        cls.release_version = cls.version_override or cls.upstream_version
         packaging = (REPOSITORY / "cmake/cm0-package.cmake").read_text()
         revision = re.search(r'set\(APP_DEBIAN_REVISION\s+"([^"\n]*)"', packaging)
         if revision is None:
             raise RuntimeError("Cannot read APP_DEBIAN_REVISION default")
-        cls.expected_version = cls.upstream_version
+        cls.expected_version = cls.release_version
         if revision.group(1):
             cls.expected_version += "-" + revision.group(1)
         cls.fields = control_fields(cls.package)
@@ -135,7 +138,7 @@ class PackageIdentity(unittest.TestCase):
     def test_06_embedded_help_identity(self):
         # Inspect literals rather than executing a foreign-architecture binary.
         contents = self.binary.read_bytes()
-        self.assertIn(f"ZRTerm {self.upstream_version}\n".encode(), contents)
+        self.assertIn(f"ZRTerm {self.release_version}\n".encode(), contents)
         self.assertIn(b"Usage: zrterm [options]", contents)
         self.assertIn(b"hold unmodified ESC for 3 seconds to exit.", contents)
         self.assertIn(b"After 1 second: exit countdown overlay.", contents)
@@ -275,6 +278,7 @@ class PackageIdentity(unittest.TestCase):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--package", type=Path, required=True, help="ARM64 Debian package to inspect")
+    parser.add_argument("--expected-version", help="Explicit upstream version for a preview build")
     args = parser.parse_args()
     for tool in ("dpkg-deb", "readelf"):
         if shutil.which(tool) is None:
@@ -282,6 +286,7 @@ def main():
     if not args.package.is_file():
         parser.error(f"--package is not an existing file: {args.package}")
     PackageIdentity.package = args.package.resolve()
+    PackageIdentity.version_override = args.expected_version
     result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(PackageIdentity))
     print("Read-only archive inspection only; no package installation or ARM execution was performed.")
     return 0 if result.wasSuccessful() else 1

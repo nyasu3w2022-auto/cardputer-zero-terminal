@@ -468,6 +468,112 @@ int main() {
             model.send_key(VTERM_KEY_TAB, VTERM_MOD_SHIFT);
             check(output == "\x1b[Z", "Shift Tab is not normalized to plain Tab");
         }},
+        {"legacy Ctrl ASCII letters include I J M with Shift and Alt", [] {
+            TerminalModel model;
+            std::string output;
+            model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            for (const int extra : {0, static_cast<int>(VTERM_MOD_SHIFT),
+                    static_cast<int>(VTERM_MOD_ALT),
+                    static_cast<int>(VTERM_MOD_SHIFT | VTERM_MOD_ALT)}) {
+                const auto modifiers = static_cast<VTermModifier>(VTERM_MOD_CTRL | extra);
+                for (char letter = 'a'; letter <= 'z'; ++letter) {
+                    const char control = static_cast<char>(letter & 0x1f);
+                    const std::string expected = (extra & VTERM_MOD_ALT) ?
+                        std::string("\x1b") + control : std::string(1, control);
+                    for (const char text : {letter, static_cast<char>(letter - 'a' + 'A')}) {
+                        output.clear();
+                        model.send_text(std::string(1, text), modifiers);
+                        check(output == expected, "legacy Ctrl letter: " + std::string(1, text));
+                    }
+                }
+            }
+        }},
+        {"legacy Ctrl punctuation Space and digit aliases preserve binary NUL and DEL", [] {
+            TerminalModel model;
+            std::string output;
+            model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            struct Alias { char text; unsigned char control; };
+            const Alias aliases[]{
+                {' ', 0x00}, {'@', 0x00}, {'`', 0x00}, {'2', 0x00},
+                {'[', 0x1b}, {'{', 0x1b}, {'3', 0x1b},
+                {'\\', 0x1c}, {'|', 0x1c}, {'4', 0x1c},
+                {']', 0x1d}, {'}', 0x1d}, {'5', 0x1d},
+                {'^', 0x1e}, {'~', 0x1e}, {'6', 0x1e},
+                {'_', 0x1f}, {'/', 0x1f}, {'7', 0x1f},
+                {'?', 0x7f}, {'8', 0x7f}
+            };
+            for (const int extra : {0, static_cast<int>(VTERM_MOD_SHIFT),
+                    static_cast<int>(VTERM_MOD_ALT),
+                    static_cast<int>(VTERM_MOD_SHIFT | VTERM_MOD_ALT)}) {
+                const auto modifiers = static_cast<VTermModifier>(VTERM_MOD_CTRL | extra);
+                for (const auto& alias : aliases) {
+                    output.clear();
+                    const std::string expected = (extra & VTERM_MOD_ALT) ?
+                        std::string("\x1b") + static_cast<char>(alias.control) :
+                        std::string(1, static_cast<char>(alias.control));
+                    model.send_text(std::string(1, alias.text), modifiers);
+                    check(output == expected, "legacy Ctrl alias: " + std::string(1, alias.text));
+                }
+            }
+            output.clear();
+            model.send_text("2ajm?", VTERM_MOD_CTRL);
+            check(output == std::string("\0\x01\x0a\x0d\x7f", 5),
+                "NUL must not truncate a mixed control-byte sequence");
+        }},
+        {"Ctrl compatibility does not reinterpret ordinary text or unmapped combinations", [] {
+            TerminalModel model;
+            std::string output;
+            model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            const std::string ordinary = "@`[]{}\\|^~_/?2345678";
+            model.send_text(ordinary); check(output == ordinary, "ordinary Sym glyphs unchanged");
+            output.clear();
+            model.send_text(ordinary, VTERM_MOD_SHIFT);
+            check(output == ordinary, "shifted text already contains its glyphs");
+            output.clear();
+            model.send_text("j", VTERM_MOD_ALT); check(output == "\x1bj", "Alt J unchanged");
+            output.clear();
+            model.send_text("1", VTERM_MOD_CTRL);
+            check(output == "\x1b[49;5u", "no invented control byte for Ctrl 1");
+            output.clear();
+            model.send_text("日", VTERM_MOD_CTRL);
+            check(output == "\x1b[26085;5u", "non-ASCII Ctrl encoding unchanged");
+        }},
+        {"special-key modifier encodings remain distinct from Ctrl text compatibility", [] {
+            TerminalModel model;
+            std::string output;
+            model.set_output_callback([&](std::string_view bytes) { output.append(bytes); });
+            struct KeyCase { VTermKey key; VTermModifier modifiers; const char* expected; };
+            const KeyCase cases[]{
+                {VTERM_KEY_ENTER, VTERM_MOD_CTRL, "\x1b[13;5u"},
+                {VTERM_KEY_ENTER, VTERM_MOD_SHIFT, "\x1b[13;2u"},
+                {VTERM_KEY_TAB, VTERM_MOD_CTRL, "\x1b[9;5u"},
+                {VTERM_KEY_TAB, VTERM_MOD_SHIFT, "\x1b[Z"},
+                {VTERM_KEY_TAB, static_cast<VTermModifier>(VTERM_MOD_SHIFT | VTERM_MOD_CTRL), "\x1b[1;6Z"},
+                {VTERM_KEY_BACKSPACE, VTERM_MOD_CTRL, "\x1b[127;5u"},
+                {VTERM_KEY_ESCAPE, VTERM_MOD_CTRL, "\x1b[27;5u"},
+                {VTERM_KEY_UP, VTERM_MOD_CTRL, "\x1b[1;5A"},
+                {static_cast<VTermKey>(VTERM_KEY_FUNCTION(1)), VTERM_MOD_CTRL, "\x1b[1;5P"},
+                {VTERM_KEY_DEL, VTERM_MOD_CTRL, "\x1b[3;5~"}
+            };
+            for (const auto& item : cases) {
+                output.clear();
+                model.send_key(item.key, item.modifiers);
+                check(output == item.expected, "special-key modifiers must not be blanket-stripped");
+            }
+            output.clear();
+            model.feed("\x1b[20h");
+            model.send_key(VTERM_KEY_ENTER, VTERM_MOD_CTRL);
+            check(output == "\r\n", "existing newline mode behavior with Ctrl Enter");
+            output.clear();
+            model.send_text("m", VTERM_MOD_CTRL);
+            check(output == "\r", "Ctrl M text remains one CR even in newline mode");
+            output.clear();
+            model.feed("\x1b[?1h\x1b=");
+            model.send_key(VTERM_KEY_UP);
+            model.send_key(VTERM_KEY_UP, VTERM_MOD_CTRL);
+            model.send_key(VTERM_KEY_KP_1);
+            check(output == "\x1bOA\x1b[1;5A\x1bOq", "application cursor and keypad modes unchanged");
+        }},
         {"split title OSC and malformed text replacement", [] {
             TerminalModel model;
             model.feed("\x1b]2;日本"); model.feed(" shell\x1b"); model.feed("\\");
