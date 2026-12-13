@@ -135,10 +135,12 @@ struct VTermState
 
   unsigned int protected_cell : 1;
 
-  /* Saved state under DEC mode 1048/1049 */
+  /* Shared saved state for DECSC/DECRC, CSI s/u and DEC mode 1048/1049 */
   struct {
     VTermPos pos;
     struct VTermPen pen;
+    VTermEncodingInstance encoding[4];
+    int gl_set, gr_set, gsingle_set;
 
     struct {
       unsigned int cursor_visible:1;

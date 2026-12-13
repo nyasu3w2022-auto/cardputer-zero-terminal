@@ -570,6 +570,10 @@ static void savecursor(VTermState *state, int save)
     state->saved.mode.cursor_visible = state->mode.cursor_visible;
     state->saved.mode.cursor_blink   = state->mode.cursor_blink;
     state->saved.mode.cursor_shape   = state->mode.cursor_shape;
+    memcpy(state->saved.encoding, state->encoding, sizeof(state->encoding));
+    state->saved.gl_set      = state->gl_set;
+    state->saved.gr_set      = state->gr_set;
+    state->saved.gsingle_set = state->gsingle_set;
 
     vterm_state_savepen(state, 1);
   }
@@ -577,6 +581,10 @@ static void savecursor(VTermState *state, int save)
     VTermPos oldpos = state->pos;
 
     state->pos = state->saved.pos;
+    memcpy(state->encoding, state->saved.encoding, sizeof(state->encoding));
+    state->gl_set      = state->saved.gl_set;
+    state->gr_set      = state->saved.gr_set;
+    state->gsingle_set = state->saved.gsingle_set;
 
     settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, state->saved.mode.cursor_visible);
     settermprop_bool(state, VTERM_PROP_CURSORBLINK,   state->saved.mode.cursor_blink);
@@ -1387,7 +1395,13 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
         vterm_push_output_sprintf_ctrl(state->vt, C1_CSI, "%s0n", qmark);
         break;
       case 6: // CPR - cursor position report
-        vterm_push_output_sprintf_ctrl(state->vt, C1_CSI, "%s%d;%dR", qmark, state->pos.row + 1, state->pos.col + 1);
+        row = state->pos.row + 1;
+        col = state->pos.col + 1;
+        if(state->mode.origin) {
+          row -= state->scrollregion_top;
+          col -= SCROLLREGION_LEFT(state);
+        }
+        vterm_push_output_sprintf_ctrl(state->vt, C1_CSI, "%s%d;%dR", qmark, row, col);
         break;
       }
     }
@@ -1479,8 +1493,14 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
     break;
 
-  case 0x73: // DECSLRM - DEC custom
-    // Always allow setting these margins, just they won't take effect without DECVSSM
+  case 0x73: // SCOSC, or DECSLRM when DECLRMM is enabled
+    if(!state->mode.leftrightmargin) {
+      // xterm-style alias for DECSC; non-default parameters are not margins.
+      if(argcount == 1 && CSI_ARG_OR(args[0], 0) == 0)
+        savecursor(state, 1);
+      return 1;
+    }
+
     state->scrollregion_left = CSI_ARG_OR(args[0], 1) - 1;
     state->scrollregion_right = argcount < 2 || CSI_ARG_IS_MISSING(args[1]) ? -1 : CSI_ARG(args[1]);
     LBOUND(state->scrollregion_left, 0);
@@ -1507,6 +1527,11 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     }
 
     break;
+
+  case 0x75: // SCORC - xterm-style alias for DECRC, also with DECLRMM enabled
+    if(argcount == 1 && CSI_ARG_OR(args[0], 0) == 0)
+      savecursor(state, 0);
+    return 1;
 
   case INTERMED('\'', 0x7D): // DECIC
     count = CSI_ARG_COUNT(args[0]);
@@ -2073,6 +2098,13 @@ VTermState *vterm_obtain_state(VTerm *vt)
 
 void vterm_state_reset(VTermState *state, int hard)
 {
+  if(hard) {
+    // Keep the state bits, active screen buffer and client properties in sync.
+    // Select primary before resetting its lineinfo and erasing its contents.
+    settermprop_bool(state, VTERM_PROP_ALTSCREEN, 0);
+    settermprop_bool(state, VTERM_PROP_REVERSE, 0);
+  }
+
   state->scrollregion_top = 0;
   state->scrollregion_bottom = -1;
   state->scrollregion_left = 0;
@@ -2083,7 +2115,6 @@ void vterm_state_reset(VTermState *state, int hard)
   state->mode.autowrap        = 1;
   state->mode.insert          = 0;
   state->mode.newline         = 0;
-  state->mode.alt_screen      = 0;
   state->mode.origin          = 0;
   state->mode.leftrightmargin = 0;
   state->mode.bracketpaste    = 0;
@@ -2135,6 +2166,9 @@ void vterm_state_reset(VTermState *state, int hard)
 
     VTermRect rect = { 0, state->rows, 0, state->cols };
     erase(state, rect, 0);
+
+    // DECRC before the next DECSC must restore a valid reset charset and pen.
+    savecursor(state, 1);
   }
 }
 

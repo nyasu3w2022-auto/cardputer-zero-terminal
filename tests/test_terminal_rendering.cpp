@@ -423,6 +423,125 @@ void check_quit_hold_overlay(terminal::TerminalScreen& screen, terminal::Viewpor
         }
     }
 }
+
+Image bell_oracle(const Image& baseline, const terminal::Viewport& viewport) {
+    const bool overview = viewport.mode() == terminal::ViewportMode::Overview80x25;
+    const int cw = overview ? 6 : viewport.cell_width();
+    const int ch = overview ? 10 : viewport.cell_height();
+    const int left = (320-viewport.columns()*viewport.cell_width())/2;
+    const int right = left+viewport.columns()*viewport.cell_width();
+    const int text_right = left+((right-left)/cw-2)*cw;
+    const int sy = 170-ch, y = sy+(ch-8)/2;
+    const unsigned background = viewport.following() ? 0x141920 : 0x2a1d0c;
+    Image expected = baseline;
+    paint(expected,text_right,sy,right-text_right,ch,background);
+    paint(expected,right-9,y,8,8,0xffffff);
+    paint(expected,right-8,y+1,6,6,background);
+    return expected;
+}
+
+void check_visual_bell(terminal::TerminalScreen& screen, terminal::ViewportMode mode) {
+    terminal::TerminalModel model;
+    model.feed("\x1b[?25l\x1b[48;2;17;29;43m\x1b[2J\x1b[HCHILD CONTENT\x1b[4;7H");
+    uint32_t tick = 10000U;
+    for (bool follow : {true,false}) {
+        terminal::Viewport viewport;
+        viewport.set_mode(mode);
+        if (!follow) viewport.toggle_follow();
+        for (const std::string warning : {std::string(),std::string(100,'W')}) {
+            const auto render = [&](uint32_t now) {
+                const auto revision = model.revision();
+                screen.render(model,viewport,true,warning,0,false,{},now);
+                require(model.revision() == revision && model.cursor().row == 3 && model.cursor().col == 6 &&
+                        model.cell(0,0).chars[0] == 'C' && viewport.following() == follow &&
+                        viewport.mode() == mode && viewport.x() == 0 && viewport.y() == 0,
+                        "Bell rendering cannot mutate terminal or viewport state");
+                return capture(screen);
+            };
+            const auto baseline = render(tick);
+            const auto expected = bell_oracle(baseline,viewport);
+            const auto check_frame = [&](uint32_t now, bool visible, const std::string& label) {
+                const auto actual = render(now);
+                equal_crop(actual,0,0,visible ? expected : baseline,0,0,320,170,label);
+            };
+            check_frame(tick+1U,false,"Initial pre-bell render must not ring");
+            model.feed("\a");
+            check_frame(tick+10U,true,"BEL has the exact small status indicator");
+            model.feed("\a\a");
+            check_frame(tick+60U,true,"Batched repeats do not alter the pulse");
+            check_frame(tick+129U,true,"Bell is still visible at 119 ms");
+            check_frame(tick+130U,false,"Bell expires at 120 ms without new PTY input");
+            model.feed("\a");
+            check_frame(tick+131U,false,"Repeated BEL during cooldown cannot latch the indicator");
+            model.feed("\a");
+            check_frame(tick+249U,false,"Rate limit remains quiet at 239 ms");
+            model.feed("\a");
+            check_frame(tick+250U,true,"A fresh BEL retriggers at the 240 ms boundary");
+            model.feed("\a");
+            check_frame(tick+369U,true,"Repeated BEL cannot extend a retriggered pulse");
+            model.feed("\a");
+            check_frame(tick+370U,false,"Continuous BEL stream still has a quiet interval");
+            check_frame(tick+1000U,false,"Consumed repeats are never queued for later");
+            model.feed("\x1b]2;title\a");
+            check_frame(tick+1500U,false,"OSC title BEL terminator must not light the indicator");
+            require(model.title() == "title","Visual bell fixture must still accept an OSC title");
+            model.feed("\a");
+            check_frame(tick+2000U,true,"A later independent bell still works");
+            check_frame(tick+2120U,false,"Expiry restores every pixel including a long warning");
+            tick += 5000U;
+        }
+    }
+
+    terminal::Viewport viewport;
+    viewport.set_mode(mode);
+    const uint32_t start = UINT32_MAX-59U;
+    screen.render(model,viewport,true,{},0,false,{},start-1U);
+    const auto baseline = capture(screen);
+    const auto expected = bell_oracle(baseline,viewport);
+    model.feed("\a");
+    for (const uint32_t elapsed : {0U,119U,120U,121U,239U,240U,359U,360U}) {
+        if (elapsed == 121U || elapsed == 239U || elapsed == 240U) model.feed("\a");
+        screen.render(model,viewport,true,{},0,false,{},static_cast<uint32_t>(start+elapsed));
+        const bool visible = elapsed < 120U || (elapsed >= 240U && elapsed < 360U);
+        equal_crop(capture(screen),0,0,visible ? expected : baseline,0,0,320,170,
+                   "Bell duration and cooldown must survive uint32 tick wrap at " + std::to_string(elapsed));
+    }
+}
+
+void check_bell_overlays(terminal::TerminalScreen& screen, terminal::ViewportMode mode) {
+    terminal::TerminalModel model;
+    model.feed("\x1b[?25lCHILD CONTENT\x1b[4;7H");
+    uint32_t tick = 100000U;
+    for (bool follow : {true,false}) {
+        terminal::Viewport viewport;
+        viewport.set_mode(mode);
+        if (!follow) viewport.toggle_follow();
+        for (bool help : {true,false}) {
+            const uint32_t hold_ms = help ? 0U : 1000U;
+            const auto render = [&](uint32_t now, bool modal) {
+                screen.render(model,viewport,true,"WARN",modal ? hold_ms : 0U,modal && help,"1.1.1~preview2",now);
+                return capture(screen);
+            };
+            const auto normal = render(tick,false);
+            const auto overlay = render(tick+1U,true);
+            const auto indicator = bell_oracle(normal,viewport);
+            model.feed("\a\a");
+            equal_crop(render(tick+10U,true),0,0,overlay,0,0,320,170,"Bells cannot change help or ESC countdown pixels");
+            equal_crop(render(tick+20U,false),0,0,normal,0,0,320,170,"Closing an overlay cannot replay pending bells");
+            equal_crop(render(tick+400U,false),0,0,normal,0,0,320,170,"Bells suppressed in an overlay are not queued");
+            model.feed("\a");
+            equal_crop(render(tick+500U,false),0,0,indicator,0,0,320,170,"A fresh post-overlay bell is visible");
+            equal_crop(render(tick+510U,true),0,0,overlay,0,0,320,170,"Opening an overlay cancels an active pulse");
+            equal_crop(render(tick+520U,false),0,0,normal,0,0,320,170,"Dismissing an overlay does not resume a canceled pulse");
+            const auto revision = model.revision();
+            equal_crop(render(tick+1000U,false),0,0,normal,0,0,320,170,"Canceled pulse stays off without PTY input");
+            require(model.revision() == revision && model.bell_count() != 0 && model.cursor().row == 3 &&
+                    model.cursor().col == 6 && model.cell(0,0).chars[0] == 'C' && viewport.following() == follow,
+                    "Bell overlay handling preserves terminal and AUTO/MAN state");
+            tick += 2000U;
+        }
+    }
+}
 } // namespace
 
 int main() {
@@ -452,6 +571,12 @@ int main() {
         std::cout << "BDF wide-cursor tests passed in compact and large modes\n";
         for (auto mode : modes) check_quit_hold_overlay(screen,mode);
         std::cout << "Opaque ESC countdown, exact BDF text/bar pixels and cancellation tests passed in both modes\n";
+        for (auto mode : {terminal::ViewportMode::Compact53x16,terminal::ViewportMode::Large40x12,
+                          terminal::ViewportMode::Overview80x25}) {
+            check_visual_bell(screen,mode);
+            check_bell_overlays(screen,mode);
+        }
+        std::cout << "Visual BEL timing, cooldown, tick wrap, AUTO/MAN and overlay consumption tests passed in all three modes\n";
         if (!screen.load_system_font("",error)) {
             std::cout << "SKIP: Noto Japanese fallback tests: " << error << '\n';
         } else {

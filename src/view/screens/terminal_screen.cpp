@@ -164,7 +164,20 @@ void TerminalScreen::draw_help(const std::string& version) {
 
 void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport, bool blink_on,
                             const std::string& warning, uint32_t quit_hold_elapsed_ms,
-                            bool help_visible, const std::string& version) {
+                            bool help_visible, const std::string& version, uint32_t now_ms) {
+    const auto bell_count = model.bell_count();
+    const bool new_bell = bell_count != last_bell_count_ && bell_count != 0;
+    last_bell_count_ = bell_count;
+    // Unsigned subtraction handles tick wrap. Repeated BELs are consumed, not
+    // accumulated: even a continuous stream leaves a quiet interval per pulse.
+    const uint32_t bell_elapsed = now_ms - bell_started_ms_;
+    if (bell_active_ && bell_elapsed >= 120U) bell_active_ = false;
+    if (help_visible || quit_hold_elapsed_ms >= 1000U) bell_active_ = false;
+    else if (new_bell && (!bell_started_ || bell_elapsed >= 240U)) {
+        bell_started_ms_ = now_ms;
+        bell_started_ = true;
+        bell_active_ = true;
+    }
     std::fill(pixels_.begin(), pixels_.end(), 0xff000000U);
     const bool overview = viewport.mode() == ViewportMode::Overview80x25;
     const auto& font = overview ? overview_font_ :
@@ -253,7 +266,10 @@ void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport
     // Overview text is deliberately tiny; its status remains readable at 6x10.
     const auto& status_font = overview ? compact_font_ : font;
     const int status_cw = overview ? 6 : cw, status_ch = overview ? 10 : ch;
-    text.resize(std::min(text.size(), static_cast<size_t>((right-left)/status_cw)));
+    // Reserve only the last two status character slots during the pulse. This
+    // never covers terminal cells or AUTO/MAN, and restores long warnings intact.
+    const int text_right = right - (bell_active_ ? 2*status_cw : 0);
+    text.resize(std::min(text.size(), static_cast<size_t>((text_right-left)/status_cw)));
     const int sy = kHeight-status_ch;
     // Color the UI status band only; never change the child's ANSI palette.
     // Keep the mode-specific background even when warning text takes priority.
@@ -261,8 +277,14 @@ void TerminalScreen::render(const TerminalModel& model, const Viewport& viewport
     const uint32_t status_fg = viewport.following() ? 0xff87d2ffU : 0xffffbc70U;
     fill(left,sy,right-left,status_ch,status_bg);
     for (size_t i=0; i<text.size(); ++i)
-        draw_glyph(status_font,status_font.glyph(static_cast<uint8_t>(text[i])),left+static_cast<int>(i)*status_cw,sy,left,right,sy,kHeight,
+        draw_glyph(status_font,status_font.glyph(static_cast<uint8_t>(text[i])),left+static_cast<int>(i)*status_cw,sy,left,text_right,sy,kHeight,
                    warning.empty()?status_fg:0xffffbc70U,false);
+    if (bell_active_) {
+        // A small neutral outline, not an inversion of the mode's status colors.
+        const int y = sy + (status_ch-8)/2;
+        fill(right-9,y,8,8,0xffffffffU);
+        fill(right-8,y+1,6,6,status_bg);
+    }
     if (help_visible) draw_help(version);
     draw_quit_hold_overlay(quit_hold_elapsed_ms);
     lv_image_cache_drop(&descriptor_);

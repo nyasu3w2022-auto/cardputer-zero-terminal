@@ -17,9 +17,13 @@ public:
     bool load_system_font(const std::string& path, std::string& error);
     void disable_system_font();
     std::string system_font_description() const;
+    // now_ms is a wrapping monotonic millisecond tick. Bells pulse for 120 ms,
+    // at most once per 240 ms; repeats never extend or queue a pulse. Help and
+    // visible quit countdowns consume bells and cancel any active pulse.
     void render(const TerminalModel& model, const Viewport& viewport, bool blink_on,
                 const std::string& warning = {}, uint32_t quit_hold_elapsed_ms = 0,
-                bool help_visible = false, const std::string& version = {});
+                bool help_visible = false, const std::string& version = {},
+                uint32_t now_ms = lv_tick_get());
     bool save_png(const std::string& path, std::string& error) const;
 private:
     void pixel(int x, int y, uint32_t color);
@@ -36,5 +40,9 @@ private:
     lv_image_dsc_t descriptor_{};
     lv_obj_t* root_ = nullptr;
     lv_obj_t* image_ = nullptr;
+    uint64_t last_bell_count_ = 0;
+    uint32_t bell_started_ms_ = 0;
+    bool bell_started_ = false;
+    bool bell_active_ = false;
 };
 } // namespace terminal

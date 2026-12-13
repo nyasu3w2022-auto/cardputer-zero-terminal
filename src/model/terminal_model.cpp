@@ -91,7 +91,7 @@ TerminalModel::TerminalModel() {
     static const VTermScreenCallbacks callbacks{
         &TerminalModel::on_damage, &TerminalModel::on_move,
         &TerminalModel::on_cursor, &TerminalModel::on_property,
-        nullptr, nullptr, nullptr, nullptr, nullptr
+        &TerminalModel::on_bell, nullptr, nullptr, nullptr, nullptr
     };
     vterm_screen_set_callbacks(screen_, &callbacks, this);
     vterm_output_set_callback(term_, &TerminalModel::on_output, this);
@@ -187,6 +187,7 @@ VTermScreenCell TerminalModel::cell(int row, int col) const {
 VTermPos TerminalModel::cursor() const { return cursor_; }
 bool TerminalModel::cursor_visible() const { return cursor_visible_; }
 uint64_t TerminalModel::revision() const { return revision_; }
+uint64_t TerminalModel::bell_count() const { return bell_count_; }
 bool TerminalModel::alternate_screen() const { return alternate_screen_; }
 void TerminalModel::flush_damage() { vterm_screen_flush_damage(screen_); }
 std::string TerminalModel::title() const { return title_; }
@@ -233,6 +234,13 @@ int TerminalModel::on_property(VTermProp property, VTermValue* value, void* user
     default:
         break;
     }
+    ++model.revision_;
+    return 1;
+}
+
+int TerminalModel::on_bell(void* user) {
+    auto& model = *static_cast<TerminalModel*>(user);
+    ++model.bell_count_;
     ++model.revision_;
     return 1;
 }

@@ -271,7 +271,7 @@ int Application::run(int argc, char** argv) {
             model.flush_damage(); view_model.update_follow();
             const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now-start).count();
             screen.render(model,viewport,(elapsed/500)%2 == 0,warning,view_model.quit_hold_elapsed_ms(),
-                          view_model.help_visible(),APP_VERSION);
+                          view_model.help_visible(),APP_VERSION,static_cast<uint32_t>(elapsed));
             next_frame = now + std::chrono::milliseconds(33);
         }
         lv_timer_handler();
@@ -279,7 +279,9 @@ int Application::run(int argc, char** argv) {
         lv_delay_ms(5);
     }
     model.flush_damage(); view_model.update_follow();
-    screen.render(model,viewport,true,warning,view_model.quit_hold_elapsed_ms(),view_model.help_visible(),APP_VERSION);
+    const auto final_elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-start).count();
+    screen.render(model,viewport,true,warning,view_model.quit_hold_elapsed_ms(),view_model.help_visible(),APP_VERSION,
+                  static_cast<uint32_t>(final_elapsed));
     int result = fatal_error ? 1 : 0;
     if (!options.capture.empty() && !screen.save_png(options.capture,error)) { std::cerr << error << '\n'; result = 1; }
     if (!options.state_file.empty()) {

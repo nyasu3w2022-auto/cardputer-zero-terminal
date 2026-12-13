@@ -17,6 +17,25 @@ if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(test_terminal_core PRIVATE vterm_vendor)
     add_test(NAME terminal_core COMMAND test_terminal_core)
 
+    add_executable(test_terminal_vt100 tests/test_terminal_vt100.cpp
+        src/model/terminal_model.cpp)
+    target_include_directories(test_terminal_vt100 PRIVATE src src/model)
+    target_link_libraries(test_terminal_vt100 PRIVATE vterm_vendor)
+    add_test(NAME terminal_vt100 COMMAND test_terminal_vt100)
+
+    add_executable(test_terminal_bell tests/test_terminal_bell.cpp
+        src/model/terminal_model.cpp)
+    target_include_directories(test_terminal_bell PRIVATE src src/model)
+    target_link_libraries(test_terminal_bell PRIVATE vterm_vendor)
+    add_test(NAME terminal_bell COMMAND test_terminal_bell)
+
+    add_executable(test_terminal_protocol tests/test_terminal_protocol.cpp
+        src/model/terminal_model.cpp src/platform/pty_session.cpp)
+    target_include_directories(test_terminal_protocol PRIVATE src src/model src/platform)
+    target_link_libraries(test_terminal_protocol PRIVATE vterm_vendor util)
+    add_test(NAME terminal_protocol COMMAND test_terminal_protocol)
+    set_tests_properties(terminal_protocol PROPERTIES TIMEOUT 20)
+
     add_executable(test_terminal_viewmodel tests/test_terminal_viewmodel.cpp
         src/viewmodel/terminal_viewmodel.cpp src/model/terminal_model.cpp src/model/terminal_viewport.cpp
         src/platform/pty_session.cpp)

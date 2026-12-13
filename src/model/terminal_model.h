@@ -33,6 +33,8 @@ public:
     VTermPos cursor() const;
     bool cursor_visible() const;
     uint64_t revision() const;
+    // Lifetime event count, independent of screen damage and terminal resets.
+    uint64_t bell_count() const;
     bool alternate_screen() const;
     void flush_damage();
     std::string title() const;
@@ -42,6 +44,7 @@ private:
     static int on_move(VTermRect, VTermRect, void*);
     static int on_cursor(VTermPos, VTermPos, int, void*);
     static int on_property(VTermProp, VTermValue*, void*);
+    static int on_bell(void*);
     static void on_output(const char*, size_t, void*);
     static int on_csi(const char*, const long[], int, const char*, char, void*);
 
@@ -51,6 +54,7 @@ private:
     bool cursor_visible_ = true;
     bool alternate_screen_ = false;
     uint64_t revision_ = 0;
+    uint64_t bell_count_ = 0;
     std::string title_;
     std::string pending_title_;
     std::string pending_utf8_;

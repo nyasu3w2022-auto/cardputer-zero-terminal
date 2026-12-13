@@ -2,7 +2,7 @@
 
 Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template)を基に、libvtermと実際のPTYを使用しています。**固定80列×25行の仮想端末を、Overview 80×25／Compact 53×16／Large 40×12で表示します。**
 
-**開発版（2026-12-12）：** mainにはCLI向けのCtrl文字互換修正を追加しました。Ctrl+I/J/Mを従来のHT/LF/CRへ変換し、Ctrl+記号・数字の従来別名にも対応します。[変更範囲・残る特殊キー・確認手順](docs/keyboard-compat-preview1-ja.md)を参照してください。今回の試験用ビルドは`APP_RELEASE_VERSION=1.1.1~preview1`を明示します。既定のビルド版とストア用メタデータは1.1のままです。正式1.1のタグ・配布DEB・ストアは変更しません。
+**開発版（2026-12-13）：** mainには`CSI s/u`互換、`ESC 7/8`の文字集合保存、RISの反転・代替画面同期、DECOM時のCPRを修正し、BELの短い視覚通知を追加しました。[変更範囲・確認手順](docs/vt100-compat-preview2-ja.md)を参照してください。前回の[CLI向けCtrl文字互換修正](docs/keyboard-compat-preview1-ja.md)も含みます。今回の試験用ビルドは`APP_RELEASE_VERSION=1.1.1~preview2`を明示します。既定のビルド版とストア用メタデータは1.1のままです。正式1.1のタグ・配布DEB・ストアは変更しません。
 
 **2026-12-04、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。** mainへの反映済みで、preview5から機能変更はなく、版番号と配布文書の整備のみです。1.0からはOverview、Fn+Hヘルプ、段階的な文字サイズ変更、端ジャンプ、通常入力のリピート修正、Rogue右角修正を追加・更新しています。
 
@@ -187,6 +187,8 @@ IME、スクロールバック、タブ、選択・コピー／貼り付け、�
 ## English summary
 
 ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. **[v1.1 is formally released](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1) and merged into main.** There are no functional changes from preview5. Compared with 1.0, it adds Overview, Fn+H help, stepped text sizing, edge jumps, held-key repeat fixes and the Rogue right-edge REP fix. The ARM64 DEB, matching source and SHA256SUMS are linked above and were retrieved without login, verified and compared with the originals. All 217 source files match the fixed v1.1 tag; later main documentation/metadata changes do not regenerate the release artifacts. Use the v1.1 tag for bundled-document byte comparisons. The v1.0 tag, release and artifacts remain unchanged.
+
+Development main additionally fixes legacy Ctrl text input, CSI s/u save/restore, saved character sets, RIS screen/reverse consistency and origin-relative CPR, and adds a short visual BEL indicator. These are in the explicit `1.1.1~preview2` build, not in the frozen 1.1 release or store package. See the [preview2 change and test guide](docs/vt100-compat-preview2-ja.md).
 
 On 2026-12-04, the user confirmed **only 1.1 checks 1–2**: Fn+H displays ZRTerm 1.1, and shell `a` repeats while held and stops on release. The optional Rogue recheck was not performed. Preview5's three-mode `a`/`b`/`c`, Sym+T/G and Rogue lower-right-corner OK report remains separate; it is not full 1.1 coverage. Its Fn wording was “Fn+I/O,H”, not individual Fn+U verification. Shift+Fn+WASD was not tested in the current report. See the [1.1 device record](docs/device-confirmation-v1.1-ja.md).
 
