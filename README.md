@@ -4,6 +4,8 @@ Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[Cardp
 
 **正式版1.1.1（2026-12-14）：** Ctrl文字入力、`CSI s/u`、`ESC 7/8`の文字集合保存、RISの反転・代替画面同期、DECOM時のCPRを修正し、短い視覚BEL通知を追加しました。採用されたpreview2から機能変更はありません。ユーザーからBEL・横罫線・画面反転と復帰・cp0-imeの実機動作OKを受領しました。[導入・変更内容](docs/release-1.1.1-ja.md)と[実機確認記録](docs/device-confirmation-v1.1.1-ja.md)を参照してください。ストア更新の進行状況は[1.1.1ストア更新記録](docs/store-submission-v1.1.1-ja.md)に記録します。既存1.0・1.1のGitHub配布物は維持します。
 
+**1.1.1のストア配信も完了しました（2026-12-14 11:43:56 JST確認）。** [更新PR #1592](https://github.com/CardputerZero/packages/pull/1592)は公式検査成功後にmergeされ、APT配布も成功しました。両地域の公開カタログとAPTで1.1.1を確認し、実配布DEB・6画像・アイコンと3言語の説明を原本に照合しました。[配信記録](docs/store-submission-v1.1.1-ja.md)に結果を記録しています。
+
 **2026-12-04、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。** mainへの反映済みで、preview5から機能変更はなく、版番号と配布文書の整備のみです。1.0からはOverview、Fn+Hヘルプ、段階的な文字サイズ変更、端ジャンプ、通常入力のリピート修正、Rogue右角修正を追加・更新しています。
 
 1.1の実機確認は**Fn+Hの版表示・シェルの`a`長押しリピート／解放停止の2項目が実施済み・OK**と受領しました。Rogueの1.1再確認は任意・未実施です。preview5の3モードでのキーリピートとRogue右下角OKの既存報告は保持し、1.1の全検証へ広げません。Shift+Fn+WASDは今回未検査です。[1.1実機確認記録](docs/device-confirmation-v1.1-ja.md)と[導入・確認](docs/release-1.1-ja.md)を参照してください。
