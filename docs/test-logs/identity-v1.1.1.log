@@ -1,0 +1,265 @@
+ZRTerm 1.1.1 formal build verification
+Date: 2026-12-14 JST
+Runtime source base: de91efd39558dce8a628ec382287551ce7a60019.
+No runtime source change for promotion; CMake version, metadata, docs and help screenshot only.
+Physical confirmation received for accepted preview2: BEL, horizontal rules, reverse/restoration, cp0-ime.
+
+Linux CTest:
+Test project /home/ubuntu/cardputer-zero-terminal/build/linux-x86-64
+      Start  1: terminal_core
+ 1/11 Test  #1: terminal_core ....................   Passed    0.01 sec
+      Start  2: terminal_vt100
+ 2/11 Test  #2: terminal_vt100 ...................   Passed    0.18 sec
+      Start  3: terminal_bell
+ 3/11 Test  #3: terminal_bell ....................   Passed    0.01 sec
+      Start  4: terminal_protocol
+ 4/11 Test  #4: terminal_protocol ................   Passed    0.03 sec
+      Start  5: terminal_viewmodel
+ 5/11 Test  #5: terminal_viewmodel ...............   Passed    0.02 sec
+      Start  6: terminal_keyboard
+ 6/11 Test  #6: terminal_keyboard ................   Passed    0.47 sec
+      Start  7: pty_session
+ 7/11 Test  #7: pty_session ......................   Passed    1.15 sec
+      Start  8: terminal_input
+ 8/11 Test  #8: terminal_input ...................   Passed    0.01 sec
+      Start  9: bitmap_font
+ 9/11 Test  #9: bitmap_font ......................   Passed    0.06 sec
+      Start 10: system_font_fallback
+10/11 Test #10: system_font_fallback .............   Passed    0.35 sec
+      Start 11: terminal_rendering
+11/11 Test #11: terminal_rendering ...............   Passed   22.06 sec
+
+100% tests passed out of 11
+
+Total Test time (real) =  24.36 sec
+
+SDL simulator integration:
+PASS default
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:180: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(reference.getdata()) == {(17, 29, 43), (224, 224, 224)}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:184: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop(bounds).getdata()) == {(17, 29, 43)}, (run.name, 'terminal background', bounds)
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:180: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(reference.getdata()) == {(17, 29, 43), (224, 224, 224)}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:184: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop(bounds).getdata()) == {(17, 29, 43)}, (run.name, 'terminal background', bounds)
+PASS compact exact 53x16 geometry
+PASS toggle ignores repeat
+PASS pan repeat and Fn release order
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+PASS zoom preserves manual top-left
+PASS large selection is idempotent
+PASS clickable virtual keyboard
+PASS real PTY key bytes / local isolation
+PASS Shift Space is plain space in real PTY
+PASS PTY size remains 25 80
+PASS Ctrl+C interrupts foreground process
+PASS real Alt Ctrl Shift are preserved
+PASS Vim full-screen edit and save
+PASS manual mode survives typing and new output
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+PASS status compact AUTO colors
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+PASS status compact MAN colors after Fn+Q
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+PASS status compact AUTO colors after second Fn+Q
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+PASS status MAN colors after Fn pan
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:152: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)}, (run.name, 'large gap')
+PASS status MAN colors survive large zoom
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:152: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)}, (run.name, 'large gap')
+PASS status large AUTO colors
+PASS Esc short immediate PTY byte and no delayed quit
+PASS Esc overlay timing and progress snapshots
+PASS Esc overlay release restores exact frame
+PASS Esc three-second hold quits once
+PASS Esc focus loss cancels countdown
+PASS Esc release and rearm requires fresh three seconds
+PASS Esc modifier during hold cancels countdown
+PASS Fn+Esc remains immediate
+PASS overview size saturates and pan is inert
+PASS zoom hold changes only one step
+PASS help readable in all three sizes and FnEsc works
+PASS help ignores physical key repeat
+PASS help modal PTY isolation and held key ownership
+PASS help keeps receiving live PTY output
+PASS help Esc close continues into three-second quit in overview
+PASS help Esc close release cancels countdown
+PASS help virtual keypad ignores repeat
+PASS virtual Esc three-second hold quits
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:150: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)}, (run.name, '1px border', x)
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:152: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)}, (run.name, 'large gap')
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:152: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)}, (run.name, 'large gap')
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:152: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)}, (run.name, 'large gap')
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((bounds[2]-cw, bounds[1], bounds[2], 170)).getdata()) == {background}, run.name
+/home/ubuntu/cardputer-zero-terminal/tests/test_simulator.py:152: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  assert set(pixels.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)}, (run.name, 'large gap')
+PASS edge jump preserves other axis in compact and large
+PASS edge jump enters MAN even at edge
+PASS edge jump is press-only and retains keydown ownership
+PASS edge jump is inert in overview and preserves saved MAN origin
+PASS edge jump help suppression and real PTY isolation
+PASS edge jump virtual Shift and Fn keyboard
+PASS REP right corner matches literal pixels in all sizes
+45 simulator integration checks passed
+
+Japanese rendering integration:
+Using actual system font: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+PASS compact: terminal and status have exact nonoverlapping vertical bounds
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:142: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  set(image.crop((left, status_top, right, 170)).getdata()) == {status_fg, (20, 25, 32)} and
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:143: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  set(image.crop((right-cw, status_top, right, 170)).getdata()) == {(20, 25, 32)})
+PASS compact: auto: status AUTO background fills exact viewport width
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:147: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  all(set(image.crop((x, 0, x+1, 170)).getdata()) == {(0, 0, 0)} for x in (0, 319)))
+PASS compact: auto: left and right one-pixel borders remain black for all 170 rows
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:101: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return tuple(pixel != background for pixel in image.getdata())
+PASS compact: auto: 53rd column and 16th row glyphs are byte-identical to visible oracle
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:153: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  set(image.crop((7, 150, 313, 160)).getdata()) == {BG})
+PASS compact: auto: final terminal row reaches y159 without gap or status overlap
+PASS compact: disabled: status AUTO background fills exact viewport width
+PASS compact: disabled: left and right one-pixel borders remain black for all 170 rows
+PASS compact: disabled: 53rd column and 16th row glyphs are byte-identical to visible oracle
+PASS compact: disabled: final terminal row reaches y159 without gap or status overlap
+PASS compact: missing: status AUTO background fills exact viewport width
+PASS compact: missing: left and right one-pixel borders remain black for all 170 rows
+PASS compact: missing: 53rd column and 16th row glyphs are byte-identical to visible oracle
+PASS compact: missing: final terminal row reaches y159 without gap or status overlap
+PASS compact: explicit: status AUTO background fills exact viewport width
+PASS compact: explicit: left and right one-pixel borders remain black for all 170 rows
+PASS compact: explicit: 53rd column and 16th row glyphs are byte-identical to visible oracle
+PASS compact: explicit: final terminal row reaches y159 without gap or status overlap
+PASS compact: repeat: status AUTO background fills exact viewport width
+PASS compact: repeat: left and right one-pixel borders remain black for all 170 rows
+PASS compact: repeat: 53rd column and 16th row glyphs are byte-identical to visible oracle
+PASS compact: repeat: final terminal row reaches y159 without gap or status overlap
+PASS compact: missing Japanese replaces question marks
+PASS compact: ASCII and box drawing are byte-identical
+PASS compact: Japanese consumes two cells; next ASCII stays at column 6
+PASS compact: precomposed/decomposed dakuten and handakuten glyph cells match
+PASS compact: ANSI styles preserve two-cell allocation and following ASCII
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:105: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels = set(image.getdata())
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:176: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for a, b in zip(cell(auto, 6, 0, 2).getdata(), cell(auto, 7, 0, 2).getdata())))
+PASS compact: foreground/background and reverse retain glyph alpha
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:178: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  set(cell(auto, 8, 0, 2).getdata()) == {BG} and
+PASS compact: conceal suppresses Japanese and underline covers allocated width
+PASS compact: missing explicit font is nonfatal and preserves old terminal pixels
+PASS compact: missing explicit font displays NO FONT
+PASS compact: unsupported U+10FFFF retains question-mark fallback
+PASS compact: wide glyph clips at viewport right edge without wrapping there
+PASS compact: wide glyph wraps at real PTY column 80, not viewport width
+PASS compact: explicit Noto and automatic discovery agree
+PASS compact: repeat capture and state are deterministic
+PASS large: terminal and status have exact nonoverlapping vertical bounds
+PASS large: auto: status AUTO background fills exact viewport width
+/home/ubuntu/cardputer-zero-terminal/tests/test_japanese_rendering.py:156: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  set(image.crop((0, 156, 320, 157)).getdata()) == {(0, 0, 0)})
+PASS large: auto: large one-pixel vertical gap remains black
+PASS large: disabled: status AUTO background fills exact viewport width
+PASS large: disabled: large one-pixel vertical gap remains black
+PASS large: missing: status AUTO background fills exact viewport width
+PASS large: missing: large one-pixel vertical gap remains black
+PASS large: explicit: status AUTO background fills exact viewport width
+PASS large: explicit: large one-pixel vertical gap remains black
+PASS large: repeat: status AUTO background fills exact viewport width
+PASS large: repeat: large one-pixel vertical gap remains black
+PASS large: missing Japanese replaces question marks
+PASS large: ASCII and box drawing are byte-identical
+PASS large: Japanese consumes two cells; next ASCII stays at column 6
+PASS large: precomposed/decomposed dakuten and handakuten glyph cells match
+PASS large: existing halfwidth kana are byte-identical
+PASS large: ANSI styles preserve two-cell allocation and following ASCII
+PASS large: foreground/background and reverse retain glyph alpha
+PASS large: conceal suppresses Japanese and underline covers allocated width
+PASS large: missing explicit font is nonfatal and preserves old terminal pixels
+PASS large: missing explicit font displays NO FONT
+PASS large: unsupported U+10FFFF retains question-mark fallback
+PASS large: wide glyph clips at viewport right edge without wrapping there
+PASS large: wide glyph wraps at real PTY column 80, not viewport width
+PASS large: explicit Noto and automatic discovery agree
+PASS large: repeat capture and state are deterministic
+61 Japanese rendering integration checks passed; captures: /home/ubuntu/cardputer_review/release-1.1.1-2026-12-14/japanese
+
+Initial-package read-only identity inspection:
+test_01_control_identity (__main__.PackageIdentity.test_01_control_identity) ... ok
+test_02_no_conflicts_replaces_or_provides (__main__.PackageIdentity.test_02_no_conflicts_replaces_or_provides) ... ok
+test_03_dependencies_preserved (__main__.PackageIdentity.test_03_dependencies_preserved) ... ok
+test_04_canonical_executable (__main__.PackageIdentity.test_04_canonical_executable) ... ok
+test_05_real_aarch64_elf (__main__.PackageIdentity.test_05_real_aarch64_elf) ... ok
+test_06_embedded_help_identity (__main__.PackageIdentity.test_06_embedded_help_identity) ... ok
+test_07_no_unused_config_or_audio (__main__.PackageIdentity.test_07_no_unused_config_or_audio) ... ok
+test_08_runtime_assets_and_fonts (__main__.PackageIdentity.test_08_runtime_assets_and_fonts) ... ok
+test_09_documentation_layout (__main__.PackageIdentity.test_09_documentation_layout) ... ok
+test_10_applaunch_desktop (__main__.PackageIdentity.test_10_applaunch_desktop) ... ok
+test_11_icon_matches_repository (__main__.PackageIdentity.test_11_icon_matches_repository) ... ok
+test_12_canonical_namespace_layout (__main__.PackageIdentity.test_12_canonical_namespace_layout) ... ok
+test_13_no_service_or_maintainer_scripts (__main__.PackageIdentity.test_13_no_service_or_maintainer_scripts) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.068s
+
+OK
+Read-only archive inspection only; no package installation or ARM execution was performed.
+
+ARM64 build: successful with APP_RELEASE_VERSION=1.1.1 and empty Debian revision.
+Final package includes this log and updated documents. It is repackaged and inspected again externally before tagging. Final DEB SHA256 is kept in release SHA256SUMS, not embedded into this file (avoids self-reference).

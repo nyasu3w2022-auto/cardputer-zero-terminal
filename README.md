@@ -2,7 +2,7 @@
 
 Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[CardputerZero/Template](https://github.com/CardputerZero/Template)を基に、libvtermと実際のPTYを使用しています。**固定80列×25行の仮想端末を、Overview 80×25／Compact 53×16／Large 40×12で表示します。**
 
-**開発版（2026-12-13）：** mainには`CSI s/u`互換、`ESC 7/8`の文字集合保存、RISの反転・代替画面同期、DECOM時のCPRを修正し、BELの短い視覚通知を追加しました。[変更範囲・確認手順](docs/vt100-compat-preview2-ja.md)を参照してください。前回の[CLI向けCtrl文字互換修正](docs/keyboard-compat-preview1-ja.md)も含みます。今回の試験用ビルドは`APP_RELEASE_VERSION=1.1.1~preview2`を明示します。既定のビルド版とストア用メタデータは1.1のままです。正式1.1のタグ・配布DEB・ストアは変更しません。
+**正式版1.1.1（2026-12-14）：** Ctrl文字入力、`CSI s/u`、`ESC 7/8`の文字集合保存、RISの反転・代替画面同期、DECOM時のCPRを修正し、短い視覚BEL通知を追加しました。採用されたpreview2から機能変更はありません。ユーザーからBEL・横罫線・画面反転と復帰・cp0-imeの実機動作OKを受領しました。[導入・変更内容](docs/release-1.1.1-ja.md)と[実機確認記録](docs/device-confirmation-v1.1.1-ja.md)を参照してください。ストア更新の進行状況は[1.1.1ストア更新記録](docs/store-submission-v1.1.1-ja.md)に記録します。既存1.0・1.1のGitHub配布物は維持します。
 
 **2026-12-04、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。** mainへの反映済みで、preview5から機能変更はなく、版番号と配布文書の整備のみです。1.0からはOverview、Fn+Hヘルプ、段階的な文字サイズ変更、端ジャンプ、通常入力のリピート修正、Rogue右角修正を追加・更新しています。
 
@@ -12,9 +12,13 @@ Cardputer Zero向けのネイティブLinux / LVGLターミナルです。[Cardp
 
 ![ZRTermのランチャーアイコン](assets/images/zrterm.png)
 
-## ダウンロード：正式1.1
+## ダウンロード：正式1.1.1
 
-GitHub Releaseから[ARM64 DEB `zrterm_1.1_arm64.deb`](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/zrterm_1.1_arm64.deb)、[対応ソース `zrterm-1.1-src.tar.gz`](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/zrterm-1.1-src.tar.gz)、[SHA256SUMS](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/SHA256SUMS)を取得できます。ダウンロード先で`sha256sum -c SHA256SUMS`を実行してください。未ログインで取得した3資産のチェックサム検証と配布原本との一致を確認済みです。
+[v1.1.1 GitHub Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1.1)から[ARM64 DEB `zrterm_1.1.1_arm64.deb`](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1.1/zrterm_1.1.1_arm64.deb)、[対応ソース `zrterm-1.1.1-src.tar.gz`](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1.1/zrterm-1.1.1-src.tar.gz)、[SHA256SUMS](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1.1/SHA256SUMS)を取得できます。ダウンロード先で`sha256sum -c SHA256SUMS`を実行してください。ソースはv1.1.1タグのスナップショットで、公開後の文書更新と配布原本は区別します。
+
+### 旧正式1.1
+
+旧v1.1のGitHub Releaseから[ARM64 DEB `zrterm_1.1_arm64.deb`](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/zrterm_1.1_arm64.deb)、[対応ソース `zrterm-1.1-src.tar.gz`](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/zrterm-1.1-src.tar.gz)、[SHA256SUMS](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/download/v1.1/SHA256SUMS)を取得できます。ダウンロード先で`sha256sum -c SHA256SUMS`を実行してください。未ログインで取得した3資産のチェックサム検証と配布原本との一致を確認済みです。
 
 | 配布物 | SHA-256 |
 | --- | --- |
@@ -59,9 +63,9 @@ Overviewは80×25の全体を表示します。**Overview中のFn+W/A/S/DとShif
 
 ヘルプは子端末に文字列を流さないモーダル画面です。**ヘルプ中の修飾キーなしEscは、子端末へ送らずにヘルプだけを閉じます。その同じEscを押し続ければ、押下から1秒でバー、3秒で終了します。** 離すと終了を取り消しますが、ヘルプは閉じたままです。ヘルプ中は通常キーやパン・端ジャンプ・サイズ切替等を抑制します。一方、PTYのポーリングと出力の取り込みは継続するため、閉じると更新後の端末が見えます。
 
-次のヘルプ画像は**ZRTerm 1.1のネイティブアプリ描画を保存した320×170のキャプチャ**です。実機写真ではありません。
+次のヘルプ画像は**ZRTerm 1.1.1のネイティブアプリ描画を保存した320×170のキャプチャ**です。実機写真ではありません。
 
-![Fn+Hのローカルヘルプ（ZRTerm 1.1・ネイティブ描画キャプチャ、実機写真ではありません）](screenshot/terminal-help.png)
+![Fn+Hのローカルヘルプ（ZRTerm 1.1.1・ネイティブ描画キャプチャ、実機写真ではありません）](screenshot/terminal-help.png)
 
 Ctrl/Alt/Shift付きEscは長押し終了を開始しません。途中の修飾キー押下や入力の同期喪失でもカウントダウンを取り消し、SDLではフォーカス喪失でも取り消します。Escリピートは抑制します。通常画面で最初に送ったEscは取り消せませんが、ヘルプを閉じるEscは送信しません。
 
@@ -107,13 +111,13 @@ sudo apt install bsdgames-nonfree
 
 ## Linuxデスクトップでビルド・検証
 
-C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱しています。CMakeの数値版、ビルド表示・DEB用の`APP_RELEASE_VERSION`の既定値、app-builderの`version`は`1.1`です。Debianでは`1.1~preview5`より`1.1`が新しい版として並びます。
+C++17、CMake **3.31以上**、Ninja、SDL2、libpng、libjpeg、fmt、FreeType、zlibが必要です。libvtermは同梱しています。CMakeの数値版、ビルド表示・DEB用の`APP_RELEASE_VERSION`の既定値、app-builderの`version`は`1.1.1`です。Debianでは`1.1.1~preview2`より`1.1.1`が新しい版として並びます。
 
 ```sh
 sudo apt install build-essential ninja-build libpng-dev libjpeg-dev \
   libfmt-dev libsdl2-dev libfreetype-dev zlib1g-dev
 cmake --preset linux-x86-64 -DBUILD_TESTING=ON -DAPP_NAME=zrterm \
-  -DAPP_DISPLAY_NAME=ZRTerm -DAPP_RELEASE_VERSION=1.1 \
+  -DAPP_DISPLAY_NAME=ZRTerm -DAPP_RELEASE_VERSION=1.1.1 \
   -DAPP_DEBIAN_REVISION=
 cmake --build --preset linux-x86-64-dbg -j 6
 ctest --test-dir build/linux-x86-64 -C Debug --output-on-failure
@@ -138,11 +142,11 @@ xvfb-run -a python3 tests/test_japanese_rendering.py
 ```sh
 sudo apt install crossbuild-essential-arm64 dpkg-dev
 cmake --preset cp0-cross -DAPP_NAME=zrterm -DAPP_DISPLAY_NAME=ZRTerm \
-  -DAPP_RELEASE_VERSION=1.1 -DAPP_DEBIAN_REVISION=
+  -DAPP_RELEASE_VERSION=1.1.1 -DAPP_DEBIAN_REVISION=
 cmake --build --preset cp0-cross-rel -j 6
 cpack --preset cp0-cross-deb
 # DEBを実機へ転送し、ZRTermと他のfbdevアプリを終了してから：
-sudo apt install ./zrterm_1.1_arm64.deb
+sudo apt install ./zrterm_1.1.1_arm64.deb
 zrterm
 # 必要な場合：
 zrterm --input /dev/input/eventN
@@ -150,7 +154,7 @@ zrterm --large
 zrterm --overview --show-help
 ```
 
-上記は開発者向けのビルド例です。通常の導入には正式ReleaseのDEBを使い、配布原本を再ビルド・上書きしません。ローカル出力は`dist/zrterm_1.1_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも上記の版文字列と空の`APP_DEBIAN_REVISION`を明示してください。1.1配布物のバイト照合にはv1.1タグ、1.0にはv1.0タグのソースを使い、mainの後続文書更新とは区別します。[1.1版付きログ](docs/test-logs/identity-v1.1.log)と[導入・確認](docs/release-1.1-ja.md)を参照してください。
+上記は開発者向けのビルド例です。通常の導入には正式ReleaseのDEBを使い、配布原本を再ビルド・上書きしません。ローカル出力は`dist/zrterm_1.1.1_arm64.deb`です。初回は公式BSP・LVGL、必要に応じてfmtを取得します。既存キャッシュでも上記の版文字列と空の`APP_DEBIAN_REVISION`を明示してください。1.1.1配布物のバイト照合にはv1.1.1タグ、旧1.1・1.0には各タグのソースを使い、mainの後続文書更新とは区別します。[1.1.1版付きログ](docs/test-logs/identity-v1.1.1.log)と[導入・確認](docs/release-1.1.1-ja.md)を参照してください。
 
 Rogueを再確認する場合は実際のゲーム内ログイン状態・セーブファイルのinodeと更新時刻を確認してください。任意のコピーを復元すれば原本が戻るとは限らないため、データを別途バックアップし、ハードウェア側に残した復旧可能な元データを使ってください。同一ゲーム内でサイズだけ切り替えて比較し、コピーの復元を繰り返さないでください。
 
@@ -178,21 +182,21 @@ Rogueを再確認する場合は実際のゲーム内ログイン状態・セー
 
 ## 制限・文書・ライセンス
 
-IME、スクロールバック、タブ、選択・コピー／貼り付け、設定・表示サイズの永続保存は未対応です。Shift+Fn+WASDは片軸の端ジャンプで、角へ移動する専用キー割当はありません。永続設定・サイズ保存と角へのキー割当は今後の判断事項で、1.1には含めません。`TERM=xterm-256color`として`ncurses-term`に依存し、一般的な全角REPや完全なxterm互換性は保証しません。実機受領は上記の各版・項目に限り、全機能の検証ではありません。
+IME、スクロールバック、タブ、選択・コピー／貼り付け、設定・表示サイズの永続保存は未対応です。Shift+Fn+WASDは片軸の端ジャンプで、角へ移動する専用キー割当はありません。永続設定・サイズ保存と角へのキー割当は今後の判断事項で、1.1.1には含めません。`TERM=xterm-256color`として`ncurses-term`に依存し、一般的な全角REPや完全なxterm互換性は保証しません。実機受領は上記の各版・項目に限り、全機能の検証ではありません。
 
-現行の仕様・導入は本書と[1.1の案内](docs/release-1.1-ja.md)、最新の受領状態は[1.1実機確認記録](docs/device-confirmation-v1.1-ja.md)を優先してください。preview4のRogue修正範囲は[preview4の手順](docs/rogue-wrap-preview4-ja.md)と[実機確認記録](docs/device-confirmation-v1.1~preview4-ja.md)、共通の詳細確認は[preview1の手順](docs/help-overview-preview1-ja.md)を参照してください。旧[preview3ガイド](docs/edge-jump-preview3-ja.md)等の「未確認」、[初期設計](docs/design-ja.md)、旧表示画像、版付き検証ログは当時の記録として残します。[識別名の整理](docs/identity-ja.md)と[リリースノート](docs/release-notes-ja.md)の旧節も履歴として保持します。
+現行の仕様・導入は本書と[1.1.1の案内](docs/release-1.1.1-ja.md)、最新の受領状態は[1.1.1実機確認記録](docs/device-confirmation-v1.1.1-ja.md)を優先してください。preview4のRogue修正範囲は[preview4の手順](docs/rogue-wrap-preview4-ja.md)と[実機確認記録](docs/device-confirmation-v1.1~preview4-ja.md)、共通の詳細確認は[preview1の手順](docs/help-overview-preview1-ja.md)を参照してください。旧[preview3ガイド](docs/edge-jump-preview3-ja.md)等の「未確認」、[初期設計](docs/design-ja.md)、旧表示画像、版付き検証ログは当時の記録として残します。[識別名の整理](docs/identity-ja.md)と[リリースノート](docs/release-notes-ja.md)の旧節も履歴として保持します。
 
 アプリ、LVGL、libvtermはMIT、端末用X11 BDFはpublic domainです。Templateの著作権表示を維持し、LVGLの全文通知もDEBへ同梱します。詳細は[third_party/README.md](third_party/README.md)と同梱通知を参照してください。旧Phosphorへの全文通知は追補済みです。旧Releaseの23添付資産は公開対象から除外済みで、旧Releaseのタイトル・説明・タグ・Git履歴は履歴として保持しています。アイコンは本アプリ向けにAI生成した256×256画像です。リポジトリ名とURLは変更しません。
 
 ## English summary
 
-ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. **[v1.1 is formally released](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1) and merged into main.** There are no functional changes from preview5. Compared with 1.0, it adds Overview, Fn+H help, stepped text sizing, edge jumps, held-key repeat fixes and the Rogue right-edge REP fix. The ARM64 DEB, matching source and SHA256SUMS are linked above and were retrieved without login, verified and compared with the originals. All 217 source files match the fixed v1.1 tag; later main documentation/metadata changes do not regenerate the release artifacts. Use the v1.1 tag for bundled-document byte comparisons. The v1.0 tag, release and artifacts remain unchanged.
+ZRTerm is a native Linux/LVGL terminal for Cardputer Zero. Previous release: **[v1.1 is formally released](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1) and merged into main.** There are no functional changes from preview5. Compared with 1.0, it adds Overview, Fn+H help, stepped text sizing, edge jumps, held-key repeat fixes and the Rogue right-edge REP fix. The ARM64 DEB, matching source and SHA256SUMS are linked above and were retrieved without login, verified and compared with the originals. All 217 source files match the fixed v1.1 tag; later main documentation/metadata changes do not regenerate the release artifacts. Use the v1.1 tag for bundled-document byte comparisons. The v1.0 tag, release and artifacts remain unchanged.
 
-Development main additionally fixes legacy Ctrl text input, CSI s/u save/restore, saved character sets, RIS screen/reverse consistency and origin-relative CPR, and adds a short visual BEL indicator. These are in the explicit `1.1.1~preview2` build, not in the frozen 1.1 release or store package. See the [preview2 change and test guide](docs/vt100-compat-preview2-ja.md).
+The latest formal version is **1.1.1**. It includes legacy Ctrl text input, CSI s/u save/restore, saved character sets, RIS screen/reverse consistency, origin-relative CPR and a short visual BEL indicator. It has the same runtime implementation as the user-tested preview2. BEL, horizontal rules, reverse/reset and cp0-ime were confirmed on the device. See the [1.1.1 guide](docs/release-1.1.1-ja.md) and [store update record](docs/store-submission-v1.1.1-ja.md). The previous 1.1 release assets remain unchanged.
 
 On 2026-12-04, the user confirmed **only 1.1 checks 1–2**: Fn+H displays ZRTerm 1.1, and shell `a` repeats while held and stops on release. The optional Rogue recheck was not performed. Preview5's three-mode `a`/`b`/`c`, Sym+T/G and Rogue lower-right-corner OK report remains separate; it is not full 1.1 coverage. Its Fn wording was “Fn+I/O,H”, not individual Fn+U verification. Shift+Fn+WASD was not tested in the current report. See the [1.1 device record](docs/device-confirmation-v1.1-ja.md).
 
-Overview 80×25, Compact 53×16 and Large 40×12 use a fixed 80×25 PTY. Fn+I enlarges text, Fn+U shrinks it, one step per press with no wrapping. AUTO follows the cursor; MAN pans without moving it. Fn+Q toggles AUTO/MAN; Fn+WASD pans with repeat in Compact/Large, while Shift+Fn+WASD jumps to the corresponding viewport edge without repeat. Both are no-ops in Overview. Help uses bundled 8×13 English BDF labels and suppresses modal input while PTY output continues. Plain Esc closes help without sending a byte; holding it shows a countdown at one second and exits at three seconds, with release cancelling exit. Outside help, Esc is sent once immediately and retains that hold-to-exit timer. Fn+Esc quits immediately. Each startup defaults to 53×16 unless given `--overview` or `--large`; settings and size are not saved. The 1.1 help image is a 320×170 native-render capture, not a physical-device photograph.
+Overview 80×25, Compact 53×16 and Large 40×12 use a fixed 80×25 PTY. Fn+I enlarges text, Fn+U shrinks it, one step per press with no wrapping. AUTO follows the cursor; MAN pans without moving it. Fn+Q toggles AUTO/MAN; Fn+WASD pans with repeat in Compact/Large, while Shift+Fn+WASD jumps to the corresponding viewport edge without repeat. Both are no-ops in Overview. Help uses bundled 8×13 English BDF labels and suppresses modal input while PTY output continues. Plain Esc closes help without sending a byte; holding it shows a countdown at one second and exits at three seconds, with release cancelling exit. Outside help, Esc is sent once immediately and retains that hold-to-exit timer. Fn+Esc quits immediately. Each startup defaults to 53×16 unless given `--overview` or `--large`; settings and size are not saved. The 1.1.1 help image is a 320×170 native-render capture, not a physical-device photograph.
 
 On 2026-12-03, numbered preview2 checks 1–4 and the subsequent preview3 “other checks” report were received. These historical reports do not independently certify every subtest, performance or long-term stability. Rogue's corner issue remained unfixed in preview3. Private host replay of a copy of the supplied save with unmodified `bsdgames-nonfree 2.17-9build1` reproduced the old defect; after the fix, all 2,000 cells matched reference tmux, including varied input chunking. The original save, map and raw output are not published. These host results and the preview4/5 device reports are distinct from the limited 1.1 confirmation.
 

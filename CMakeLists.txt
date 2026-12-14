@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: MIT
 #
 cmake_minimum_required(VERSION 3.31)
-project(zrterm VERSION 1.1 LANGUAGES C CXX)
+project(zrterm VERSION 1.1.1 LANGUAGES C CXX)
 # Stable upstream version; pass an explicit override for future previews.
 set(APP_RELEASE_VERSION "${PROJECT_VERSION}" CACHE STRING "Full application and Debian upstream version")
 set(CMAKE_CXX_STANDARD 17)

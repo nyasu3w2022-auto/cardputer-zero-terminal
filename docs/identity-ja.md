@@ -1,3 +1,13 @@
+# 1.1.1 — 正式公開版の識別名・版数
+
+ZRTerm 1.1.1は、採用された1.1.1~preview2のCtrl入力・保存復元・RIS・CPR修正と視覚BELを含む正式版です。2026-12-14、ユーザーからBEL、横罫線、画面反転と復帰、cp0-imeの実機動作OKと正式公開・ストア更新の依頼を受領しました。preview2から機能変更はありません。
+
+CMake、`APP_RELEASE_VERSION`既定値、app-builderの版番号は`1.1.1`です。Debian revisionは空、DEBは`zrterm_1.1.1_arm64.deb`、CLI／画面内ヘルプはZRTerm 1.1.1です。表示名ZRTerm、実行名・Debian名zrterm、共有コードZRTMを維持します。
+
+[正式版の案内](release-1.1.1-ja.md)、[実機確認記録](device-confirmation-v1.1.1-ja.md)、[ストア更新記録](store-submission-v1.1.1-ja.md)、[版付き検査ログ](test-logs/identity-v1.1.1.log)を参照してください。旧正式1.0・1.1のGitHubタグと配布原本は保持します。以下は旧版の履歴です。
+
+---
+
 # 1.1 — 正式公開版の識別名・版数
 
 2026-12-04、mainへの反映を完了し、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。preview5から機能変更はなく、版番号と配布文書の整備のみです。表示名**ZRTerm**、実行名・Debian名**zrterm**、共有コード**ZRTM**と既存のインストール先を維持します。旧名パッケージの自動削除・互換リンクは追加しません。**1.1のストア更新は正式配信完了です（同日16:31 JST確認）。[PR #1296](https://github.com/CardputerZero/packages/pull/1296)は公式validate成功後16:27:55 JSTにMERGEDとなり、Update APT Indexも成功しました。** 両地域の公開registryで1.1・review `approved`・承認済み3言語の説明と6画像、APTで版・容量・SHA-256の一致を確認済みです。両カタログの実download URLから未ログイン取得したDEBと公式6画像も承認済み原本とバイト一致しています。最終6画像は16:22 JSTに承認を受領し、承認済みの英語／日本語／簡体字中国語とともに`app-builder.json`へ反映済みです。試行履歴・参照URL・merge SHA・照合結果は[1.1ストア更新記録](store-submission-v1.1-ja.md)に記録します。

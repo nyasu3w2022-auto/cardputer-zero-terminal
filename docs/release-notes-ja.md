@@ -1,3 +1,13 @@
+# 1.1.1 — 正式公開版
+
+ZRTerm 1.1.1は、採用された1.1.1~preview2のCtrl入力・保存復元・RIS・CPR修正と視覚BELを含む正式版です。2026-12-14、ユーザーからBEL、横罫線、画面反転と復帰、cp0-imeの実機動作OKと正式公開・ストア更新の依頼を受領しました。preview2から機能変更はありません。
+
+CMake、`APP_RELEASE_VERSION`既定値、app-builderの版番号は`1.1.1`です。Debian revisionは空、DEBは`zrterm_1.1.1_arm64.deb`、CLI／画面内ヘルプはZRTerm 1.1.1です。表示名ZRTerm、実行名・Debian名zrterm、共有コードZRTMを維持します。
+
+[正式版の案内](release-1.1.1-ja.md)、[実機確認記録](device-confirmation-v1.1.1-ja.md)、[ストア更新記録](store-submission-v1.1.1-ja.md)、[版付き検査ログ](test-logs/identity-v1.1.1.log)を参照してください。旧正式1.0・1.1のGitHubタグと配布原本は保持します。以下は旧版の履歴です。
+
+---
+
 # 1.1 — 正式公開版
 
 2026-12-04、ユーザーの実機確認・公開承認を受けてmainへ反映し、[v1.1正式Release](https://github.com/nyasu3w2022-auto/cardputer-zero-terminal/releases/tag/v1.1)を公開しました。**preview5から機能変更はなく、版番号と配布文書の整備のみ**です。1.0からはOverview 80×25、段階的なFn+I/U、Fn+Hヘルプ、Shift+Fn+WASDの端ジャンプ、通常入力の長押しリピート修正、Rogue右角のREP折返し修正を追加・更新しています。既存Compact 53×16／Large 40×12、固定80×25のPTY、AUTO／MANとEscの動作は維持します。
